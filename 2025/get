@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+
+# Defaults: current day/year
+day=$(date +%d | sed 's/^0//')
+year=$(date +%Y)
+
+while getopts "d:y:" opt; do
+  case "$opt" in
+    d) day=$OPTARG ;;
+    y) year=$OPTARG ;;
+    *) echo "Usage: $0 [-d day] [-y year]" >&2; exit 1 ;;
+  esac
+done
+
+# Allow 0 as "all days", otherwise 1–12
+if [ "$day" -lt 0 ] || [ "$day" -gt 12 ]; then
+  echo "Day must be between 0 and 12 (0 = all days)" >&2
+  exit 1
+fi
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+path="$script_dir/aoc"
+
+# set days list
+if [ "$day" -eq 0 ]; then
+  mapfile -t days < <(seq 1 12)
+else
+  days=("$day")
+fi
+
+for d in "${days[@]}"; do
+  base="$path/day$d"
+
+  # download input & problem statement
+  # aoc-cli requires 'session' contents from edge://settings/cookies/detail?site=adventofcode.com in ~/.adventofcode.session
+  if ! nix-shell -p aoc-cli --run "aoc download -d $d -y $year -i $base.input.txt -p $base.results.md -m -o"; then
+    echo "Failed to download day $d" >&2
+    exit 1
+  fi
+
+  # fill solver from template if missing
+  if [ ! -f "$base.solver.linq" ]; then
+    cp "$path/solver.template.linq" "$base.solver.linq"
+    echo "Wrote $base.solver.linq"
+  fi
+done
