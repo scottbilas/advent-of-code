@@ -1,29 +1,23 @@
 <Query Kind="Statements">
   <NuGetReference>OkTools.Core</NuGetReference>
-  <NuGetReference>Shouldly</NuGetReference>
   <Namespace>OkTools.Core</Namespace>
   <Namespace>OkTools.Core.Extensions</Namespace>
-  <Namespace>Shouldly</Namespace>
   <Namespace>static System.Linq.Enumerable</Namespace>
+  <Namespace>static System.Math</Namespace>
+  <Namespace>static Utils</Namespace>
 </Query>
 
-var sample = "";
+#load "lib"
 
-var script = Util.CurrentScriptPath.ToNPath();
-var input = script.ChangeFilename(script.FileName.Split('.')[0] + ".input.txt").ReadAllText();
+var sample = """
+    ???
+    """;
 
-void Check<T>(string name, Func<T> pred, T answer)
-{
-	var start = DateTime.UtcNow;
-	var result = pred();
-	var delta = DateTime.UtcNow - start;
-	result.ShouldBe(answer);
-	$"Result: {result}\n{delta.TotalMilliseconds}ms".Dump(name);
-}
+var input = ReadInput(Util.CurrentScriptPath);
 
 int Solve1(string input)
 {
-	return 0;
+    return 0;
 }
 
 Check("Sample 1", () => Solve1(sample), 0);
@@ -31,7 +25,7 @@ Check("Problem 1", () => Solve1(input), 0);
 
 int Solve2(string input)
 {
-	return 0;
+    return 0;
 }
 
 Check("Sample 2", () => Solve2(sample), 0);
