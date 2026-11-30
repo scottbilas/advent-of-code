@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs'
+import { isDeepStrictEqual } from 'util'
 import { hash, IComparable } from 'tstl'
 
 // test-related
@@ -13,7 +14,7 @@ export function check(name, solver, expected) {
     const result = solver()
     const end = new Date().getTime()
 
-    if (result === expected) {
+    if (isDeepStrictEqual(result, expected)) { // deep, so arrays (e.g. day 10 part 2) compare by value
         console.log(`√ ${name} (${prettyMs(end - start)})`)
     }
     else {
