@@ -23,11 +23,13 @@
     <ProjectReference Include="..\libaoc\libaoc2018.csproj" />
   </ItemGroup>
 
-  <!-- the 2018 queries were written for LINQPad 5 (.NET Framework), so compile them against netstandard2.0 -->
+  <!-- the 2018 queries were written for LINQPad 5 (.NET Framework), so compile them against netstandard2.0
+       (e.g. no Enumerable.TakeLast, which would clash with MoreLinq's) -->
   <PropertyGroup>
     <LinqpadRefPackage>NETStandard.Library</LinqpadRefPackage>
     <LinqpadRefPackageVersion>2.0.3</LinqpadRefPackageVersion>
     <LinqpadRefPackagePath>build/netstandard2.0/ref</LinqpadRefPackagePath>
+    <LinqpadPackageTfm>netstandard2.0</LinqpadPackageTfm>
   </PropertyGroup>
   <Import Project="..\..\tools\LinqpadRunner\LinqpadRunner.props" />
 

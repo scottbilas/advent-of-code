@@ -16,7 +16,7 @@ namespace LinqpadTesting
     // Runs a LINQPad query (.linq) without LINQPad, so the day tests work where lprun
     // isn't available (it's Windows-only). The query body is compiled in-memory with
     // Roslyn, with small shims for the LINQPad APIs the solvers use: .Dump(),
-    // Util.CurrentQueryPath, and console output. Supports "Program" and "Statements" queries.
+    // Util.CurrentQueryPath, Util.Image, and console output. Supports "Program" and "Statements" queries.
     //
     // Pulled into a test project via LinqpadRunner.props.
     static class LinqpadRunner
@@ -40,7 +40,12 @@ namespace LinqpadTesting
 public static class Util
 {
     public static string CurrentQueryPath;
+
+    // lprun's text output doesn't render images, so these dump nothing
+    public static LinqpadImage Image(object image) => new LinqpadImage();
 }
+
+public sealed class LinqpadImage {}
 
 public static class LinqpadOutput
 {
@@ -51,7 +56,8 @@ public static class LinqpadDumpExtensions
 {
     public static T Dump<T>(this T value)
     {
-        LinqpadOutput.Text.AppendLine(value?.ToString());
+        if (!(value is LinqpadImage))
+            LinqpadOutput.Text.AppendLine(value?.ToString());
         return value;
     }
 }
@@ -63,6 +69,7 @@ public static class Console
     public static void WriteLine(string format, params object[] args) => LinqpadOutput.Text.AppendLine(string.Format(format, args));
     public static void Write(object value) => LinqpadOutput.Text.Append(value?.ToString());
     public static void Write(string format, params object[] args) => LinqpadOutput.Text.Append(string.Format(format, args));
+    public static string ReadLine() => System.Console.ReadLine();
 }
 ";
 
@@ -73,33 +80,81 @@ public static class Console
         // MoreLinq/Ix versions ambiguous). set per test project in LinqpadRunner.props.
         static readonly Lazy<Dictionary<string, string>> s_Framework = new Lazy<Dictionary<string, string>>(() =>
         {
-            var refDir = typeof(LinqpadRunner).Assembly
-                .GetCustomAttributes<AssemblyMetadataAttribute>()
-                .Single(a => a.Key == "LinqpadRefAssembliesDir").Value;
+            var refDir = GetMetadata("LinqpadRefAssembliesDir");
             return Directory.GetFiles(refDir, "*.dll")
                 .Where(IsManagedAssembly)
                 .ToDictionary(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
         });
 
-        // the test project's deps.json, used to map a query's NuGet/assembly references to the dlls in
-        // the test output dir. like LINQPad, a query only sees the packages it declares (plus their deps).
-        static readonly Lazy<Dictionary<string, (string[] dependencies, string[] files)>> s_Libraries =
-            new Lazy<Dictionary<string, (string[], string[])>>(() =>
+        static string GetMetadata(string key) => typeof(LinqpadRunner).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == key).Value;
+
+        class Library
+        {
+            public string[] Dependencies;
+            public string[] RuntimeFiles;   // file names, in the test output dir
+            public string[] CompileFiles;   // full paths to what a build would compile against (e.g. a package's ref/ assemblies)
+        }
+
+        // the test project's deps.json (with PreserveCompilationContext, so it has compile assets), used to map
+        // a query's NuGet/assembly references to assemblies. like LINQPad, a query only sees the packages it
+        // declares (plus their dependencies), and compiles against their reference assemblies where they have
+        // them - e.g. System.Interactive's ref/ assemblies leave out methods that .NET Core already provides.
+        static readonly Lazy<Dictionary<string, Library>> s_Libraries = new Lazy<Dictionary<string, Library>>(() =>
+        {
+            var packageRoot = GetMetadata("LinqpadNuGetPackageRoot");
+            var packageTfm = GetMetadata("LinqpadPackageTfm");
+            var depsPath = Path.Combine(s_TestDir, typeof(LinqpadRunner).Assembly.GetName().Name + ".deps.json");
+
+            string[] Assets(JsonElement lib, string kind) =>
+                lib.TryGetProperty(kind, out var assets)
+                    ? assets.EnumerateObject().Select(f => f.Name).Where(f => !f.EndsWith("_._")).ToArray()
+                    : new string[0];
+
+            using (var doc = JsonDocument.Parse(File.ReadAllText(depsPath)))
             {
-                var depsPath = Path.Combine(s_TestDir, typeof(LinqpadRunner).Assembly.GetName().Name + ".deps.json");
-                using (var doc = JsonDocument.Parse(File.ReadAllText(depsPath)))
-                {
-                    var target = doc.RootElement.GetProperty("targets").EnumerateObject().First().Value;
-                    return target.EnumerateObject().ToDictionary(
-                        lib => lib.Name.Split('/')[0],
-                        lib => (
-                            lib.Value.TryGetProperty("dependencies", out var deps)
+                var libraries = doc.RootElement.GetProperty("libraries");
+                var target = doc.RootElement.GetProperty("targets").EnumerateObject().First().Value;
+
+                return target.EnumerateObject().ToDictionary(
+                    lib => lib.Name.Split('/')[0],
+                    lib =>
+                    {
+                        var info = libraries.GetProperty(lib.Name);
+                        var type = info.GetProperty("type").GetString();
+                        var runtime = Assets(lib.Value, "runtime");
+                        var compile = Assets(lib.Value, "compile");
+
+                        var packageDir = type == "package" && info.TryGetProperty("path", out var path)
+                            ? Path.Combine(packageRoot, path.GetString()) : null;
+
+                        string ResolveCompile(string asset) => packageDir != null
+                            ? Path.Combine(packageDir, asset)
+                            : Path.Combine(s_TestDir, Path.GetFileName(asset));
+
+                        // when the queries target a different framework than the test project (LinqpadPackageTfm),
+                        // use the package's assets for that framework instead, where it has them
+                        if (packageDir != null && packageTfm.Length > 0)
+                        {
+                            var tfmDir = new[] { "ref", "lib" }
+                                .Select(kind => Path.Combine(packageDir, kind, packageTfm))
+                                .FirstOrDefault(Directory.Exists);
+                            if (tfmDir != null)
+                                compile = Directory.GetFiles(tfmDir, "*.dll").Select(f => f.Substring(packageDir.Length + 1)).ToArray();
+                        }
+
+                        return new Library
+                        {
+                            Dependencies = lib.Value.TryGetProperty("dependencies", out var deps)
                                 ? deps.EnumerateObject().Select(d => d.Name).ToArray() : new string[0],
-                            lib.Value.TryGetProperty("runtime", out var runtime)
-                                ? runtime.EnumerateObject().Select(f => Path.GetFileName(f.Name)).ToArray() : new string[0]),
-                        StringComparer.OrdinalIgnoreCase);
-                }
-            });
+                            RuntimeFiles = runtime.Select(Path.GetFileName).ToArray(),
+                            CompileFiles = (compile.Any() ? compile.Select(ResolveCompile) : runtime.Select(f => Path.Combine(s_TestDir, Path.GetFileName(f)))).ToArray(),
+                        };
+                    },
+                    StringComparer.OrdinalIgnoreCase);
+            }
+        });
 
         static IEnumerable<MetadataReference> GetReferences(XElement header, string queryPath)
         {
@@ -120,7 +175,7 @@ public static class Console
                 var fileName = path.Split('\\', '/').Last();
                 if (framework.ContainsKey(fileName))
                     continue;
-                var library = libraries.FirstOrDefault(l => l.Value.files.Contains(fileName, StringComparer.OrdinalIgnoreCase)).Key;
+                var library = libraries.FirstOrDefault(l => l.Value.RuntimeFiles.Contains(fileName, StringComparer.OrdinalIgnoreCase)).Key;
                 if (library == null)
                     throw new InvalidOperationException($"{queryPath} references '{fileName}'; add a reference providing it to the test project");
                 roots.Add(library);
@@ -134,14 +189,13 @@ public static class Console
                 var name = pending.Pop();
                 if (!included.Add(name) || !libraries.TryGetValue(name, out var library))
                     continue;
-                foreach (var dep in library.dependencies)
+                foreach (var dep in library.Dependencies)
                     pending.Push(dep);
             }
 
             var files = included
-                .SelectMany(name => libraries.TryGetValue(name, out var library) ? library.files : new string[0])
-                .Where(fileName => !framework.ContainsKey(fileName))
-                .Select(fileName => Path.Combine(s_TestDir, fileName))
+                .SelectMany(name => libraries.TryGetValue(name, out var library) ? library.CompileFiles : new string[0])
+                .Where(path => !framework.ContainsKey(Path.GetFileName(path)))
                 .Where(File.Exists)
                 .Where(IsManagedAssembly);
 
@@ -185,7 +239,9 @@ public static class Console
 
             var headerEnd = text.IndexOf("</Query>", StringComparison.Ordinal) + "</Query>".Length;
             var header = XElement.Parse(text.Substring(0, headerEnd));
-            var body = text.Substring(headerEnd);
+            // map compile errors back to lines in the .linq file (body starts on the </Query> line)
+            var bodyLine = text.Substring(0, headerEnd).Count(c => c == '\n') + 1;
+            var body = $"\n#line {bodyLine} \"{queryPath}\"\n" + text.Substring(headerEnd) + "\n#line default\n";
 
             var kind = (string)header.Attribute("Kind");
             if (kind == "Statements")
