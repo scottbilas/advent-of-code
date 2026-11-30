@@ -63,8 +63,6 @@ failures (strict: if one starts passing, the test fails so the entry gets remove
 
 | Year | Test | Reason |
 |------|------|--------|
-| 2016 | day 5 | part 1 calls `solve1(input)` (the builtin) instead of `solve1(getinput())` |
-| 2016 | day 8 | part 2 OCRs the answer with tesseract; tesseract 5 reads the leading `Z` as `2` |
 | 2016 | day 19 | part 2 unfinished: asserts on `solve2`, which is never defined |
 | 2021 | day 19 | work in progress: a bare `SOLUTION2:` line in a code cell, and `getMarkdown` called with 2 args |
 | 2021 | day 20 | part 2 gives 40212, expected 17965 (its part 2 sample check is commented out) |
@@ -81,3 +79,8 @@ its results file yet; the solver doesn't run).
 
 - 2019 `libaoc`: `IntCodeVM.tt` / `IntCodeVM.gen.cs` called `SelectStrings()`, which libutils
   had renamed to `SelectToStrings()`, so 2019 didn't compile.
+- 2016 day 5: part 1 called `solve1(input)` (the builtin) instead of `solve1(getinput())`.
+- 2016 day 8: part 2 OCRs its rendered answer with tesseract, which (on tesseract 5) read the
+  leading `Z` as `2`. It now upscales with hard edges then blurs, and runs tesseract in
+  single-word mode with an A-Z whitelist, which reads correctly across a wide range of scale and
+  border settings. The puzzle logic is unchanged.

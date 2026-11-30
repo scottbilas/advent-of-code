@@ -23,8 +23,6 @@ DAYS = sorted(
 # Days known to fail for reasons in the solver itself (left untouched on purpose).
 # strict=True: if one starts passing, the test fails so the entry gets removed.
 KNOWN_FAILURES = {
-    'day5': 'part 1 calls solve1(input) - the builtin - instead of solve1(getinput())',
-    'day8': 'part 2 OCR via tesseract; tesseract 5 reads the leading Z as 2',
     'day19': 'part 2 unfinished: asserts on solve2, which is never defined',
 }
 
