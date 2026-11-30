@@ -1,0 +1,15 @@
+<Project>
+  <!-- Import into a test project to get LinqpadTesting.LinqpadRunner (runs .linq solvers without lprun). -->
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)LinqpadRunner.cs" Link="LinqpadRunner.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+
+    <!-- reference assemblies the queries are compiled against (see comment in LinqpadRunner.cs) -->
+    <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[3.1.0]" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NetCoreAppRefDir</_Parameter1>
+      <_Parameter2>$(NuGetPackageRoot)microsoft.netcore.app.ref/3.1.0/ref/netcoreapp3.1</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

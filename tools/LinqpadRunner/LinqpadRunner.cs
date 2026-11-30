@@ -3,18 +3,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace Aoc2017
+namespace LinqpadTesting
 {
-    // Runs a LINQPad "Program" query (.linq) without LINQPad, so the day tests work
-    // where lprun isn't available (it's Windows-only). The query body is compiled
-    // in-memory with Roslyn, with small shims for the LINQPad APIs the solvers use:
-    // .Dump() and Util.CurrentQueryPath.
+    // Runs a LINQPad query (.linq) without LINQPad, so the day tests work where lprun
+    // isn't available (it's Windows-only). The query body is compiled in-memory with
+    // Roslyn, with small shims for the LINQPad APIs the solvers use: .Dump() and
+    // Util.CurrentQueryPath. Supports "Program" and "Statements" queries.
+    //
+    // Pulled into a test project via LinqpadRunner.props (kept C# 7.3 compatible for
+    // the older netcoreapp2.1 test projects).
     static class LinqpadRunner
     {
         // namespaces LINQPad imports into every query
@@ -48,7 +51,7 @@ public static class LinqpadDumpExtensions
         {
             // compile against the netcoreapp3.1 reference assemblies the solvers were written for, not
             // whatever newer runtime is hosting the tests (newer BCLs add e.g. Enumerable.MaxBy, which
-            // makes calls to the libaoc/Ix versions ambiguous). the csproj downloads the targeting pack.
+            // makes calls to the libaoc/MoreLinq/Ix versions ambiguous). the props downloads the pack.
             var refDir = typeof(LinqpadRunner).Assembly
                 .GetCustomAttributes<AssemblyMetadataAttribute>()
                 .Single(a => a.Key == "NetCoreAppRefDir").Value;
@@ -81,8 +84,11 @@ public static class LinqpadDumpExtensions
             var header = XElement.Parse(text.Substring(0, headerEnd));
             var body = text.Substring(headerEnd);
 
-            if ((string)header.Attribute("Kind") != "Program")
-                throw new NotSupportedException($"Only 'Program' queries are supported ({queryPath})");
+            var kind = (string)header.Attribute("Kind");
+            if (kind == "Statements")
+                body = "void Main()\n{\n" + body + "\n}\n";
+            else if (kind != "Program")
+                throw new NotSupportedException($"Unsupported query kind '{kind}' ({queryPath})");
 
             var removed = header.Elements("RemoveNamespace").Select(e => e.Value.Trim());
             var namespaces = k_DefaultNamespaces.Except(removed)
@@ -103,16 +109,20 @@ public static class LinqpadDumpExtensions
                     optimizationLevel: OptimizationLevel.Release, // matches lprun -optimize
                     allowUnsafe: true));
 
-            using var stream = new MemoryStream();
-            var emit = compilation.Emit(stream);
-            if (!emit.Success)
+            byte[] image;
+            using (var stream = new MemoryStream())
             {
-                var errors = emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error);
-                throw new InvalidOperationException($"Failed to compile {queryPath}:\n" + string.Join("\n", errors));
+                var emit = compilation.Emit(stream);
+                if (!emit.Success)
+                {
+                    var errors = emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error);
+                    throw new InvalidOperationException($"Failed to compile {queryPath}:\n" + string.Join("\n", errors));
+                }
+                image = stream.ToArray();
             }
 
             // each query gets its own assembly, so the shim statics don't collide across parallel tests
-            var assembly = Assembly.Load(stream.ToArray());
+            var assembly = Assembly.Load(image);
             assembly.GetType("Util").GetField("CurrentQueryPath").SetValue(null, Path.GetFullPath(queryPath));
 
             var queryType = assembly.GetType("UserQuery");
@@ -123,7 +133,7 @@ public static class LinqpadDumpExtensions
             }
             catch (TargetInvocationException x)
             {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(x.InnerException).Throw();
+                ExceptionDispatchInfo.Capture(x.InnerException).Throw();
             }
 
             return (IReadOnlyList<string>)assembly.GetType("LinqpadDumpExtensions").GetField("Output").GetValue(null);
