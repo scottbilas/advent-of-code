@@ -1,0 +1,181 @@
+# AoC 2026: The Rules
+
+The plan for this year, written before day 1. These rules are fixed for the
+year. If one turns out to be wrong, change it here in its own commit and say
+why. Don't just drift away from it.
+
+## The idea
+
+- **I solve every puzzle.** AI writes all the code.
+- AI never sees a puzzle statement, sample answers or my checks until I've
+  solved both parts.
+- Solutions are written in **Perl**.
+- The **web harness** runs every solved day in the browser, using a **Perl
+  interpreter written in JavaScript**. The AI builds that interpreter one
+  feature at a time, adding only what solved days need. No WebPerl and no
+  existing Perl-to-JS projects.
+- It's meant to be fun.
+
+## Two places, four roles
+
+| Role | Where | Does | Never |
+|---|---|---|---|
+| **Me** | local | Reads the puzzle, works out the algorithm, writes and runs the checks, decides when a day is solved | Hand-writes code (barring emergencies; see Exceptions) |
+| **Solver** | local Claude Code session | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Runtime** | cloud, Ralph loop | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
+| **Site** | cloud | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
+| **Janitor** | cloud, every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
+
+Default model: Haiku at medium effort. I can change this per role.
+
+The local side is for solving: live Perl, quick iteration. The cloud side is
+for the fun part: interpreter and website. The two meet in a single **promote**
+commit (below).
+
+## Daily flow
+
+1. **Get.** I run `get N`. It downloads `aoc/dayN.input.txt` into the repo and
+   the puzzle text into my private folder, never into the repo.
+2. **Solve** (local). I describe the approach and the Solver writes
+   `aoc/dayN.solver.pl`. I run `check N` myself and either pass the failures
+   on or keep them to myself. We repeat until both parts are correct.
+3. **Promote.** I copy my checks file into `tests/dayN.checks` and add the
+   puzzle text as `aoc/dayN.results.md`. One commit: "2026 Day N".
+   From then on the solution is **frozen**.
+4. **Runtime** (cloud). The Ralph loop runs `test` and keeps fixing the
+   interpreter until day N, and every earlier day, pass.
+5. **Site** (cloud). Day N shows up on the website, then gets a visualization.
+6. **Janitor** (cloud, occasionally). Cleans up.
+
+Days 4 to 6 can lag behind. Solving never waits for the cloud side.
+
+## Keeping the tests away from the Solver
+
+My checks change as I work toward an answer, and I don't want the agent quietly
+changing code to keep them passing. So:
+
+- Checks for unsolved days live **outside the repo**, in
+  `~/.aoc-private/2026/dayN.checks`. Puzzle text goes in the same folder.
+- `check N` is **my** command. The Solver doesn't run it. What the Solver
+  learns about a failure is whatever I choose to tell it: a sample, a wrong
+  number, or just "wrong".
+- The Solver may run its own solution on the real input (the input gives
+  nothing away) and on any data I paste into the chat.
+- Enforcement: deny rules in the local Claude Code settings plus a sandbox
+  read-deny on `~/.aoc-private`. **Day 0 test:** ask the Solver to read that
+  folder and make sure it can't.
+- Later idea, off by default: a `blind-check N` the Solver may run, which
+  prints only `p1 ok / p2 FAIL` and no data. I'd enable it per day if I ever
+  want it.
+
+### Checks file format
+
+One plain-text file per day, easy to edit by hand while solving:
+
+```
+== sample            # a block named "sample"; the lines after it are the input
+3-5
+10-14
+
+1
+5
+-- p1 3              # expected answers for this block
+-- p2 14
+
+== sample-edge       # as many blocks as I like
+...
+-- p2 7
+
+== input             # the special name "input" means aoc/dayN.input.txt
+-- p1 681
+-- p2 348820208020395
+```
+
+A block may give p1 only, p2 only, or both. Lines starting with `#` and
+anything after ` #` are comments. If `== input` has no answers, `check` just
+runs the input and prints the result.
+
+## Solution contract
+
+- File: `2026/aoc/dayN.solver.pl`. A single file with no modules of our own.
+  Core modules (`List::Util` and the like) only when needed. Every core
+  module used is one more thing the runtime has to implement.
+- Invocation: `perl aoc/dayN.solver.pl [file]`. Reads from `<>`, so a file
+  argument or stdin both work.
+- Output: one line per part, `1: <answer>` and `2: <answer>`. Part 2 may be
+  missing while it isn't written yet. Debug output goes to stderr.
+- Reference: native perl 5.38 decides what's correct. The JS runtime must
+  print the same stdout, byte for byte.
+
+## Perl style
+
+- Header: `use feature ':5.36';`. That gives `say`, signatures and postfix
+  deref **without** strict or warnings. No type checks, no optional safety
+  features.
+- Lean toward line noise. Prefer implicit forms: `$_`, `@_`, `<>`, `$.`,
+  `map`/`grep` blocks, statement modifiers, `//=`, `||=`, `<=>`, `x`, `..`,
+  regexes. Use the short built-in form over the long one (`split //` over a
+  loop, `chomp(@l = <>)` over a read loop).
+- Not code golf. Keep sensible names for important things and whitespace
+  where it helps. It should still read as a solution.
+- Strange Perl corners are welcome **when the solution calls for them**.
+  Never add them just to test the runtime.
+
+## Runtime (Perl in JS)
+
+- Plain modern JavaScript (ES modules) with no build step. The same files run
+  in Node for tests and in the browser for the site.
+- To start: the simplest thing that works, a tree-walking interpreter
+  (lexer → parser → AST → evaluator). Speed doesn't matter yet. When it
+  does, profile first.
+- **Grows slowly:** each feature is added only when a promoted solution needs
+  it. No speculative features, no "while I'm here, also add…".
+- Accuracy is measured, not assumed. The test is: for every promoted day,
+  native `perl` output = runtime output = answers in `tests/dayN.checks`, on
+  every block that has answers.
+- Expected sore spots, handled when they come up: 64-bit integers (JS numbers
+  only have 53 exact bits), numeric vs string context, `sort` semantics,
+  `sprintf`, the regex dialect, `local`.
+- The site gets visualization hooks from the interpreter ("taps" on sub calls,
+  variable writes and so on), never from changes to the solution.
+
+## Site
+
+- One site for every day: pick a day, read the Perl, run it on the real input
+  (from the repo) and see the output. Optionally try the samples and watch the
+  visualization.
+- Each visualization is a separate per-day JS file that uses the interpreter's
+  taps. Solutions stay untouched and look the same as they do natively.
+- Hosting can be decided later (GitHub Pages is the obvious choice).
+
+## Layout
+
+```
+2026/
+  RULES.md              this file
+  aoc/
+    dayN.solver.pl      frozen once promoted
+    dayN.input.txt      committed (same as previous years)
+    dayN.results.md     puzzle text, committed only at promotion
+  tests/
+    dayN.checks         committed only at promotion
+  tools/                get, check, test (Perl scripts where practical)
+  runtime/              the JS interpreter
+  web/                  the site; web/viz/dayN.js
+~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
+```
+
+## Hard lines
+
+1. No agent reads a puzzle statement, sample answers or my checks before
+   promotion.
+2. No agent visits adventofcode.com. Only `get`, which I run, talks to it.
+3. After promotion, the solution and its checks don't change. The runtime has
+   to handle the solution as written.
+4. A red `test` means the runtime is wrong, not the test.
+5. Janitor passes don't change behavior.
+
+## Exceptions
+
+I can make an exception to any of the above, as long as I write it down: a
+one-line note in that day's commit message saying what was bent and why.
