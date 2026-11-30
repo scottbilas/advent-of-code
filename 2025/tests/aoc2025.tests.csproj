@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="4.2.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+
+    <!-- NuGet packages referenced by the .linq day solvers, for LinqpadRunner -->
+    <PackageReference Include="OkTools.Core" Version="1.1.4" />
+    <PackageReference Include="Shouldly" Version="4.2.1" />
+  </ItemGroup>
+
+  <!-- the 2025 queries use C# 14 (extension blocks) on .NET 10 -->
+  <PropertyGroup>
+    <LinqpadRefPackageVersion>10.0.0</LinqpadRefPackageVersion>
+    <LinqpadRefPackagePath>ref/net10.0</LinqpadRefPackagePath>
+    <LinqpadRoslynVersion>5.0.0</LinqpadRoslynVersion>
+  </PropertyGroup>
+  <Import Project="..\..\tools\LinqpadRunner\LinqpadRunner.props" />
+
+</Project>

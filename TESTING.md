@@ -16,7 +16,7 @@ Verified on Linux (Ubuntu 24.04); the .NET years also still work with `lprun` on
 | 2022 | TypeScript | `npm ci` once, then `npm test` |
 | 2023 | Julia | `julia --project=. -e 'using Pkg; Pkg.instantiate()'` once, then `julia --project=. runtests.jl` (in `2023/aoc`) |
 | 2024 | C# | `dotnet test aoc2024.csproj` (needs [OkTools](https://github.com/scottbilas/OkTools) cloned next to this repo) |
-| 2025 | LINQPad | _(in progress)_ |
+| 2025 | LINQPad | `dotnet test tests` |
 | shared | C# | `dotnet test libutils.tests` |
 
 Slow tests are skipped by default; set `AOC_SLOW=1` to include them (see below).
@@ -29,8 +29,10 @@ run them with `DOTNET_ROLL_FORWARD=Major`.
 The 2017-2019 day tests run each `.linq` solver through `lprun`, which is Windows-only. When
 `lprun` isn't on the PATH, they use `tools/LinqpadRunner` instead, which compiles the query
 in-process with Roslyn the way LINQPad would (default namespaces, only the NuGet packages the
-query declares, `.Dump()` / `Console` output, `Util.CurrentQueryPath`, `Util.Image`) and
-compares the output with the answers in the day's results file.
+query declares, `#load`, `.Dump()` / `Console` output, `Util.CurrentQueryPath` /
+`CurrentScriptPath`, `Util.Image`) and compares the output with the answers in the day's
+results file. 2025 always uses it; its solvers check their own answers (`lib.linq`'s `Check`),
+so a day passes if the query runs without an exception.
 
 ### Prerequisites
 
