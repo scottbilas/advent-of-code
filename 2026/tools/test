@@ -1,0 +1,39 @@
+#!/usr/bin/env perl
+# test [N...]  -- the cloud gate. For every promoted day (tests/dayN.checks):
+#   native perl stdout == JS runtime stdout, and both match the answers.
+# Exit 0 only when everything is green.
+use feature ':5.36';
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Checks;
+
+my @days = @ARGV ? @ARGV
+    : sort { $a <=> $b } map { /day(\d+)\.checks$/ } glob "$Checks::ROOT/tests/day*.checks";
+die "no promoted days in tests/\n" unless @days;
+
+my $bad = 0;
+for my $day (@days) {
+    my $file = "$Checks::ROOT/tests/day$day.checks";
+    -f $file or die "day $day isn't promoted (no $file)\n";
+    for my $b (Checks::parse($file, $day)) {
+        my $in = Checks::input_file($b);
+        my ($nout, $nans, $nms) = Checks::native($day, $in);
+        my ($jout, $jans, $jms) = Checks::js($day, $in);
+        my @why;
+        push @why, 'native and js output differ' if $nout ne $jout;
+        for my $p (1, 2) {
+            my $want = $b->{"p$p"} // next;
+            push @why, "native p$p " . ($nans->{$p} // '-') . " != $want" if ($nans->{$p} // '') ne $want;
+            push @why, "js p$p " . ($jans->{$p} // '-') . " != $want"     if ($jans->{$p} // '') ne $want;
+        }
+        printf "%-4s day%-3s %-16s native %5dms  js %5dms%s\n",
+            @why ? 'FAIL' : 'ok', $day, $b->{name}, $nms, $jms, @why ? "  (" . join('; ', @why) . ")" : '';
+        $bad++ if @why;
+        if (@why && $nout ne $jout) {
+            say "     native: $_" for split /\n/, $nout;
+            say "     js:     $_" for split /\n/, $jout;
+        }
+    }
+}
+say $bad ? "$bad failing" : 'all green';
+exit !!$bad;
