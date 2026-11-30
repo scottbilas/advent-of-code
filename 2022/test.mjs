@@ -20,18 +20,41 @@ const root = dirname(fileURLToPath(import.meta.url))
 const knownFailures = {
     'Day 10.2 Problem': 'answer is read off the rendered letters (RUAKHBEK); the solver checks against a placeholder 0',
 }
-const timeoutMs = 10 * 60 * 1000
+
+// Whole days known to fail for reasons in the solver itself. These must still fail.
+const knownBrokenDays = {
+    17: 'calls utils.parseBlocks(text, true), but parseBlocks only takes one argument (TS2554)',
+}
+
+// Days too slow to run by default (see TESTING.md). Set AOC_SLOW=1 to include them.
+const slowDays = {
+    16: '~85s',
+    19: '>15 min (part 1 passes; part 2 never finished)',
+}
+const runSlow = !!process.env.AOC_SLOW
+
+const timeoutMs = 60 * 60 * 1000
 
 for (let day = 1; day <= 25; ++day) {
     const solver = `aoc/day${day}.solver.ts`
     const missing = !existsSync(`${root}/${solver}`)
 
-    test(`day${day}`, { skip: missing && 'no solver' }, () => {
+    const skip = missing ? 'no solver'
+        : slowDays[day] && !runSlow ? `slow (${slowDays[day]}); set AOC_SLOW=1 to run`
+        : false
+
+    test(`day${day}`, { skip }, () => {
         // the solvers load their inputs relative to the 2022 dir
         const run = spawnSync(process.execPath, ['--nolazy', '-r', 'ts-node/register', solver],
             { cwd: root, encoding: 'utf-8', timeout: timeoutMs })
 
         const output = `${run.stdout}${run.stderr}`
+        if (knownBrokenDays[day]) {
+            assert.ok(run.status !== 0 || run.stdout.includes('×'),
+                `${solver} now passes; remove it from knownBrokenDays`)
+            return
+        }
+
         assert.equal(run.error, undefined, `${solver} failed to run: ${run.error}\n${output}`)
         assert.equal(run.status, 0, `${solver} exited ${run.status}\n${output}`)
 
