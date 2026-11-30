@@ -1,0 +1,14 @@
+[
+  {"day": 1, "lang": "c#-lp", "ms": 2, "parts": ["correct", "correct"]},
+  {"day": 2, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 3, "lang": "c#-lp", "ms": 18, "parts": ["correct", "correct"]},
+  {"day": 4, "lang": "c#-lp", "ms": 256, "parts": ["correct", "correct"]},
+  {"day": 5, "lang": "c#-lp", "ms": 4, "parts": ["correct", "correct"]},
+  {"day": 6, "lang": "c#-lp", "ms": 5, "parts": ["correct", "correct"]},
+  {"day": 7, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 8, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 9, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 10, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 11, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 12, "lang": null, "ms": null, "parts": ["missing"]}
+]
