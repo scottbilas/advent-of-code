@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netcoreapp2.1</TargetFramework>
+    <TargetFramework>netcoreapp3.1</TargetFramework>
 
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -10,10 +10,25 @@
     <PackageReference Include="NUnit3TestAdapter" Version="3.12.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="15.9.0" />
     <PackageReference Include="Shouldly" Version="3.0.2" />
+
+    <!-- NuGet packages referenced by the .linq day solvers, for LinqpadRunner -->
+    <PackageReference Include="FSharp.Core" Version="4.7.0" /> <!-- QuickGraph otherwise pulls in 2.0, which defines its own System.Lazy -->
+    <PackageReference Include="JonSkeet.MiscUtil" Version="0.2.0" />
+    <PackageReference Include="System.Drawing.Common" Version="4.7.0" />
+    <PackageReference Include="System.Interactive" Version="3.2.0" />
+    <PackageReference Include="YC.QuickGraph" Version="3.7.4" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\libaoc\libaoc2018.csproj" />
   </ItemGroup>
+
+  <!-- the 2018 queries were written for LINQPad 5 (.NET Framework), so compile them against netstandard2.0 -->
+  <PropertyGroup>
+    <LinqpadRefPackage>NETStandard.Library</LinqpadRefPackage>
+    <LinqpadRefPackageVersion>2.0.3</LinqpadRefPackageVersion>
+    <LinqpadRefPackagePath>build/netstandard2.0/ref</LinqpadRefPackagePath>
+  </PropertyGroup>
+  <Import Project="..\..\tools\LinqpadRunner\LinqpadRunner.props" />
 
 </Project>
