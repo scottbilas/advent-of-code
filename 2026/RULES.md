@@ -165,6 +165,13 @@ runs the input and prints the result.
 ~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
 ```
 
+## Git
+
+- "main" always means the default branch, which is currently `dev`.
+- Promote commits land on `dev`.
+- Cloud agents work on their own branches. I merge them into `dev`.
+- Branches get sensible names (`2026`, `runtime-dayN`, …), not generated ones.
+
 ## Hard lines
 
 1. No agent reads a puzzle statement, sample answers or my checks before
