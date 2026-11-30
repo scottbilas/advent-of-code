@@ -91,9 +91,11 @@ One plain-text file per day, easy to edit by hand while solving:
 -- p2 348820208020395
 ```
 
-A block may give p1 only, p2 only, or both. Lines starting with `#` and
-anything after ` #` are comments. If `== input` has no answers, `check` just
-runs the input and prints the result.
+A block may give p1 only, p2 only, or both. Comments are allowed only before
+the first block and after ` #` on `==` and `--` lines. Input lines are taken
+verbatim, because AoC grids are full of `#`. Trailing blank lines in a block
+are dropped. If `== input` has no answers, `check` just runs the input and
+prints the result.
 
 ## Solution contract
 
@@ -159,9 +161,9 @@ runs the input and prints the result.
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                get, check, test (Perl scripts where practical)
-  runtime/              the JS interpreter
-  web/                  the site; web/viz/dayN.js
+  tools/                get, check, test (Perl scripts where practical); tools/lib/
+  runtime/              the JS interpreter (perl.js is the entry point)
+  web/                  the site; web/days.json, web/viz/dayN.js
 ~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
 ```
 
