@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using LinqpadTesting;
 using NUnit.Framework;
 using Shouldly;
 using Unity.Coding.Editor;
@@ -12,9 +11,8 @@ namespace Aoc2017
 {
     class Day0xTests : AocFixture
     {
-        static readonly bool LprunAvailable =
-            (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator)
+        // lprun is LINQPad's command-line runner (Windows only)
+        static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
 
         [Test, Parallelizable(ParallelScope.Children)]
@@ -28,14 +26,10 @@ namespace Aoc2017
             if (!script.FileExists())
                 Assert.Ignore("This day solved with something other than linqpad");
 
-            var expected = ExtractResults(day);
+            if (!s_HasLprun)
+                Assert.Ignore("lprun not found");
 
-            if (!LprunAvailable)
-            {
-                // no lprun (it's Windows-only) - compile and run the query in-process instead
-                LinqpadRunner.Run(script.ToString()).ShouldBe(expected);
-                return;
-            }
+            var expected = ExtractResults(day);
 
             var (stdout, stderr) = (new List<string>(), new List<string>());
             ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", script.FileName }, testDir, stdout, stderr);

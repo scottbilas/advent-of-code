@@ -1,7 +1,7 @@
 # Testing
 
 How to run each year's tests, what's skipped as slow, and what's known to fail.
-Verified on Linux (Ubuntu 24.04); the .NET years also still work with `lprun` on Windows.
+Verified on Linux (Ubuntu 24.04), except the LINQPad solvers, which need `lprun` (Windows only).
 
 ## Running
 
@@ -24,24 +24,21 @@ Slow tests are skipped by default; set `AOC_SLOW=1` to include them (see below).
 The older .NET test projects target netcoreapp2.1/3.1. With only a newer runtime installed,
 run them with `DOTNET_ROLL_FORWARD=Major`.
 
-### LINQPad solvers without LINQPad
+### LINQPad solvers
 
-The 2017-2019 day tests run each `.linq` solver through `lprun`, which is Windows-only. When
-`lprun` isn't on the PATH, they use `tools/LinqpadRunner` instead, which compiles the query
-in-process with Roslyn the way LINQPad would (default namespaces, only the NuGet packages the
-query declares, `#load`, `.Dump()` / `Console` output, `Util.CurrentQueryPath` /
-`CurrentScriptPath`, `Util.Image`) and compares the output with the answers in the day's
-results file. 2025 always uses it; its solvers check their own answers (`lib.linq`'s `Check`),
-so a day passes if the query runs without an exception.
+The 2017-2019 and 2025 day tests run each `.linq` solver with `lprun`, LINQPad's command-line
+runner (Windows only). Without it on the PATH, those tests are skipped ("lprun not found"); the
+C# tests in the same projects still run. 2017-2019 compare the output with the answers in the
+day's results file; 2025's solvers check their own answers, so a day passes if it runs without
+an exception.
 
 ### Prerequisites
 
 Beyond each language's toolchain (.NET SDK, Python 3, Go, Node, Julia):
 
-- **tesseract** - OCR in 2016 day 8, 2019 days 8 and 11, 2021
+- **tesseract** - OCR in 2016 day 8, 2019 days 8 and 11 (via lprun), 2021
 - **graphviz** (`dot`) and **ImageMagick** (`magick`) - 2017 `RenderGraphViz` test.
   On ImageMagick 6 (e.g. Ubuntu), symlink `magick` to `convert`.
-- **libgdiplus** - `System.Drawing` on Linux (2018)
 - Python packages: `pytest`, `iteration_utilities`, `Pillow`, `pytesseract` (2016);
   `nbclient`, `ipykernel`, `matplotlib`, `scipy`, `numpy`, `graphviz`, `pytesseract` (2021)
 

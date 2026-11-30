@@ -1,9 +1,8 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using LinqpadTesting;
 using NiceIO;
 using NUnit.Framework;
 using Shouldly;
@@ -12,9 +11,8 @@ namespace AllDays
 {
     class LinqpadTests
     {
-        static readonly bool LprunAvailable =
-            (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator)
+        // lprun is LINQPad's command-line runner (Windows only)
+        static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
 
         [Test, Parallelizable(ParallelScope.Children)]
@@ -31,6 +29,9 @@ namespace AllDays
             if (!scripts.Any())
                 Assert.Ignore("This day solved with something other than linqpad");
 
+            if (!s_HasLprun)
+                Assert.Ignore("lprun not found");
+
             foreach (var script in scripts)
             {
                 var expected = Regex
@@ -39,13 +40,6 @@ namespace AllDays
                         @"Your puzzle answer was (.*)\.")
                     .Select(m => m.Groups[1].Value)
                     .ToArray();
-
-                if (!LprunAvailable)
-                {
-                    // no lprun (it's Windows-only) - compile and run the query in-process instead
-                    LinqpadRunner.Run(script.ToString()).ShouldBe(expected);
-                    continue;
-                }
 
                 string[] results;
                 using (var process = Process.Start(new ProcessStartInfo

@@ -13,10 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="16.4.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="3.15.1" />
-    <PackageReference Include="Open.Numeric.Primes" Version="2.0.2" />
     <PackageReference Include="RoyT.AStar" Version="2.1.0" />
     <PackageReference Include="Shouldly" Version="3.0.2" />
   </ItemGroup>
-
-  <Import Project="..\..\tools\LinqpadRunner\LinqpadRunner.props" />
 </Project>
