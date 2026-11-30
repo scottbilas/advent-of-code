@@ -8,6 +8,8 @@
     <LinqpadRefPackagePath Condition="'$(LinqpadRefPackagePath)' == ''">ref/netcoreapp3.1</LinqpadRefPackagePath>
     <!-- if set, compile against packages' assets for this framework rather than the test project's -->
     <LinqpadPackageTfm Condition="'$(LinqpadPackageTfm)' == ''"></LinqpadPackageTfm>
+    <!-- compiler version; newer ones support newer C# (LanguageVersion.Latest) -->
+    <LinqpadRoslynVersion Condition="'$(LinqpadRoslynVersion)' == ''">4.8.0</LinqpadRoslynVersion>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -17,7 +19,7 @@
 
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)LinqpadRunner.cs" Link="LinqpadRunner.cs" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(LinqpadRoslynVersion)" />
 
     <PackageDownload Include="$(LinqpadRefPackage)" Version="[$(LinqpadRefPackageVersion)]" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

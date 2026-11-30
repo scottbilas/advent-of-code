@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -16,7 +17,7 @@ namespace LinqpadTesting
     // Runs a LINQPad query (.linq) without LINQPad, so the day tests work where lprun
     // isn't available (it's Windows-only). The query body is compiled in-memory with
     // Roslyn, with small shims for the LINQPad APIs the solvers use: .Dump(),
-    // Util.CurrentQueryPath, Util.Image, and console output. Supports "Program" and "Statements" queries.
+    // Util.CurrentQueryPath, Util.Image, and console output. Supports "Program" and "Statements" queries, and #load.
     //
     // Pulled into a test project via LinqpadRunner.props.
     static class LinqpadRunner
@@ -40,6 +41,7 @@ namespace LinqpadTesting
 public static class Util
 {
     public static string CurrentQueryPath;
+    public static string CurrentScriptPath; // newer LINQPad name for the same thing
 
     // lprun's text output doesn't render images, so these dump nothing
     public static LinqpadImage Image(object image) => new LinqpadImage();
@@ -54,6 +56,12 @@ public static class LinqpadOutput
 
 public static class LinqpadDumpExtensions
 {
+    public static T Dump<T>(this T value, string description)
+    {
+        LinqpadOutput.Text.AppendLine(description);
+        return value.Dump();
+    }
+
     public static T Dump<T>(this T value)
     {
         if (!(value is LinqpadImage))
@@ -232,22 +240,79 @@ public static class Console
             catch { return false; }
         }
 
-        // returns the query's output lines (.Dump() and Console.Write*); throws on compile or runtime failure
-        public static IReadOnlyList<string> Run(string queryPath)
+        static readonly Regex k_LoadDirective = new Regex(@"^\s*#load\s+""(?<path>[^""]+)""\s*$", RegexOptions.Multiline);
+
+        // splits a .linq file into its header and body (with #line mapping), resolving #load directives
+        // (relative to the query, .linq extension optional) into a list of (header, body) to merge in
+        static (XElement header, string body, string kind, List<(XElement, string)> loaded) ParseQuery(string queryPath)
         {
             var text = File.ReadAllText(queryPath);
 
-            var headerEnd = text.IndexOf("</Query>", StringComparison.Ordinal) + "</Query>".Length;
+            var headerEnd = text.IndexOf("</Query>", StringComparison.Ordinal);
+            headerEnd = headerEnd >= 0
+                ? headerEnd + "</Query>".Length
+                : text.IndexOf("/>", text.IndexOf("<Query", StringComparison.Ordinal), StringComparison.Ordinal) + "/>".Length; // <Query ... />
             var header = XElement.Parse(text.Substring(0, headerEnd));
+            var rawBody = text.Substring(headerEnd);
+
+            var loaded = new List<(XElement, string)>();
+            rawBody = k_LoadDirective.Replace(rawBody, m =>
+            {
+                var path = Path.Combine(Path.GetDirectoryName(queryPath), m.Groups["path"].Value.Replace('\\', '/'));
+                if (!File.Exists(path))
+                    path += ".linq";
+                var (loadedHeader, loadedBody, _, nested) = ParseQuery(path);
+                loaded.AddRange(nested);
+                loaded.Add((loadedHeader, loadedBody));
+                return ""; // keep the line so #line numbers still match
+            });
+
             // map compile errors back to lines in the .linq file (body starts on the </Query> line)
             var bodyLine = text.Substring(0, headerEnd).Count(c => c == '\n') + 1;
-            var body = $"\n#line {bodyLine} \"{queryPath}\"\n" + text.Substring(headerEnd) + "\n#line default\n";
+            var body = $"\n#line {bodyLine} \"{queryPath}\"\n" + rawBody + "\n#line default\n";
 
-            var kind = (string)header.Attribute("Kind");
+            return (header, body, (string)header.Attribute("Kind"), loaded);
+        }
+
+        // a Statements query becomes the body of Main, except for any type declarations among the statements
+        // (newer LINQPad allows these), which can't be declared in a method so become UserQuery members
+        static string WrapStatements(string body, string queryPath)
+        {
+            var parsed = SyntaxFactory.ParseCompilationUnit(body, options: new CSharpParseOptions(LanguageVersion.Latest));
+            var types = parsed.Members.OfType<BaseTypeDeclarationSyntax>().ToList();
+
+            var statements = new StringBuilder(body);
+            var members = new StringBuilder();
+            foreach (var type in types)
+            {
+                // blank the type out of the statements (keeping newlines, so later #line numbers hold)
+                for (var i = type.Span.Start; i < type.Span.End; ++i)
+                    if (statements[i] != '\n')
+                        statements[i] = ' ';
+
+                var line = type.GetLocation().GetMappedLineSpan().StartLinePosition.Line + 1;
+                members.Append($"\n#line {line} \"{queryPath}\"\n{type}\n#line default\n");
+            }
+
+            return members + "void Main()\n{\n" + statements + "\n}\n";
+        }
+
+        // returns the query's output lines (.Dump() and Console.Write*); throws on compile or runtime failure
+        public static IReadOnlyList<string> Run(string queryPath)
+        {
+            var (header, body, kind, loaded) = ParseQuery(queryPath);
             if (kind == "Statements")
-                body = "void Main()\n{\n" + body + "\n}\n";
+                body = WrapStatements(body, queryPath);
             else if (kind != "Program")
                 throw new NotSupportedException($"Unsupported query kind '{kind}' ({queryPath})");
+
+            // #load'ed queries contribute their header (references, namespaces) and their members
+            var members = new StringBuilder();
+            foreach (var (loadedHeader, loadedBody) in loaded)
+            {
+                header.Add(loadedHeader.Elements());
+                members.Append(loadedBody);
+            }
 
             var removed = header.Elements("RemoveNamespace").Select(e => e.Value.Trim());
             var namespaces = k_DefaultNamespaces.Except(removed)
@@ -259,7 +324,7 @@ public static class Console
                 usings.AppendLine($"using {ns};");
 
             var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-            var source = usings + k_Shims + "\npublic class UserQuery\n{\n" + body + "\n}\n";
+            var source = usings + k_Shims + "\npublic class UserQuery\n{\n" + members + body + "\n}\n";
             var tree = HoistExtensionClasses(CSharpSyntaxTree.ParseText(source, parseOptions, queryPath));
 
             var compilation = CSharpCompilation.Create(
@@ -285,6 +350,7 @@ public static class Console
             // each query gets its own assembly, so the shim statics don't collide across parallel tests
             var assembly = Assembly.Load(image);
             assembly.GetType("Util").GetField("CurrentQueryPath").SetValue(null, Path.GetFullPath(queryPath));
+            assembly.GetType("Util").GetField("CurrentScriptPath").SetValue(null, Path.GetFullPath(queryPath));
 
             var queryType = assembly.GetType("UserQuery");
             var main = queryType.GetMethod("Main", BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
