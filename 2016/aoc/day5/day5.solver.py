@@ -22,7 +22,7 @@ assert solve1('abc') == '18f47a30'
 
 # problem
 
-s1 = solve1(input)
+s1 = solve1(getinput())
 print(s1)
 assert s1 == '801b56a7'
 
