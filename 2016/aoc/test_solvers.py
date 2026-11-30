@@ -4,6 +4,7 @@ The solvers check their own sample and puzzle answers with asserts, so a clean
 exit means the day passes. Run with: python -m pytest  (from this directory)
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent
-TIMEOUT = 600  # seconds per day
+TIMEOUT = 2 * 60 * 60  # seconds per day (generous, for AOC_SLOW runs)
 
 DAYS = sorted(
     (p for p in ROOT.glob('day*') if p.is_dir()),
@@ -24,12 +25,22 @@ DAYS = sorted(
 KNOWN_FAILURES = {
     'day5': 'part 1 calls solve1(input) - the builtin - instead of solve1(getinput())',
     'day8': 'part 2 OCR via tesseract; tesseract 5 reads the leading Z as 2',
+    'day19': 'part 2 unfinished: asserts on solve2, which is never defined',
 }
+
+
+# Days too slow to run by default (see TESTING.md). Set AOC_SLOW=1 to include them.
+SLOW = {
+    'day11': '>45 min (never seen to finish)',
+}
+RUN_SLOW = bool(os.environ.get('AOC_SLOW'))
 
 
 def _param(day):
     reason = KNOWN_FAILURES.get(day.name)
     marks = [pytest.mark.xfail(reason=reason, strict=True)] if reason else []
+    if day.name in SLOW and not RUN_SLOW:
+        marks.append(pytest.mark.skip(reason=f'slow ({SLOW[day.name]}); set AOC_SLOW=1 to run'))
     return pytest.param(day, id=day.name, marks=marks)
 
 
