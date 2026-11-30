@@ -28,7 +28,7 @@ namespace SantaVM
         [Test]
         public void Day19()
         {
-            var parsed = Parser.Parse(ScriptDir.Combine("../Day19/input.txt").ReadAllText());
+            var parsed = Parser.Parse(ScriptDir.Combine("../day19/input.txt").ReadAllText());
 
             var text = Disassembler
                 .Disassemble(parsed.boundIP, parsed.instrs)
