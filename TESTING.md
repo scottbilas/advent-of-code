@@ -63,7 +63,7 @@ failures (strict: if one starts passing, the test fails so the entry gets remove
 | 2016 | day 19 | part 2 unfinished: asserts on `solve2`, which is never defined |
 | 2021 | day 19 | work in progress: a bare `SOLUTION2:` line in a code cell, and `getMarkdown` called with 2 args |
 | 2021 | day 20 | part 2 gives 40212, expected 17965 (its part 2 sample check is commented out) |
-| 2022 | day 10 part 2 problem | answer is read off rendered letters (`RUAKHBEK`); the solver checks against a placeholder `0` |
+| 2022 | day 10 | part 2's answer is read off rendered letters (`RUAKHBEK`); the solver checks against a placeholder `0` |
 | 2022 | day 17 | calls `utils.parseBlocks(text, true)`, but `parseBlocks` takes one argument |
 
 Already skipped or marked by the author: 2016 days 15 and 17 (no solver), 2017

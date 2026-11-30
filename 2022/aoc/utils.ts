@@ -21,6 +21,7 @@ export function check(name, solver, expected) {
         console.log(`× ${name} (${prettyMs(end - start)})`)
         console.log(`    Result: ${result}`)
         console.log(`  Expected: ${expected}`)
+        process.exitCode = 1 // keep running the other checks, but fail the run
     }
 }
 

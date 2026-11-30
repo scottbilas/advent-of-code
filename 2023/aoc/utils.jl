@@ -8,6 +8,10 @@ function prettyMs(seconds)
     end
 end
 
+# a failed check fails the run (exit code 1), after the remaining checks have run
+const _check_failed = Ref(false)
+atexit(() -> _check_failed[] && exit(1))
+
 function check(name, solver, expected)
     start = time()
     result = solver()
@@ -19,6 +23,7 @@ function check(name, solver, expected)
         println("× $name ($(prettyMs(finish - start)))")
         println("   Result: $result")
         println(" Expected: $expected")
+        _check_failed[] = true
     end
 end
 
