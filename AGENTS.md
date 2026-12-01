@@ -19,7 +19,8 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      description to the current state, mark it ready for review and start watching the PR.
   4. Copilot reviews every push to a non-draft PR, so batch a task's commits into one push. Address
      its comments, which isn't necessarily agreeing: discuss with the user unless it's a simple change
-     you strongly agree with.
+     you strongly agree with. PR subscriptions can miss a Copilot review with no inline comments, so
+     after each push also poll for its review (every ~30s, up to ~15 min) and report it promptly.
   5. When the user says to merge: check that everything is done, all review threads are resolved and
      nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it
      went through, say the session is ready to archive, and prefix the session title with "done: ".
