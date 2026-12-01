@@ -20,6 +20,7 @@ Slow days run only with AOC_SLOW=1, and a year whose toolchain isn't available (
 Windows only) is skipped; either way, the previous results are kept.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -48,7 +49,6 @@ def part_count(year, day):
 
 
 def answers(path):
-    """The answers recorded in a saved puzzle page."""
     path = Path(path)
     return re.findall(r'Your puzzle answer was\s+`?([^`\s]+?)`?\.', path.read_text()) if path.exists() else []
 
@@ -64,7 +64,7 @@ def entry(year, day, lang=None, ms=None, parts=(), note=None):
     return e
 
 
-def ordered_statuses(expected, output, crashed, assertion):
+def ordered_statuses(expected, output, assertion):
     """For output that should hold each part's answer in order: correct where it matches; the first
     mismatch is false if something else was output or a check failed, else fail; later ones fail.
     Parts without a recorded answer are missing."""
@@ -101,8 +101,6 @@ def run(cmd, cwd, env=None, timeout=2 * 60 * 60):
 def lines(text):
     return [l.strip() for l in text.splitlines() if l.strip()]
 
-
-# --- per language --------------------------------------------------------------------------------
 
 def python_days(year):
     for day in range(1, day_count(year) + 1):
@@ -323,10 +321,9 @@ def linqpad_days(year, scripts_for, results_for):
             # lprun reports a failure on stderr or as an exception in place of the output
             failed_in_output = bool(output) and 'Exception' in output[0]
             assertion = 'Should' in stderr or (failed_in_output and 'Should' in output[0])
-            crashed = bool(stderr.strip()) or failed_in_output
             if failed_in_output:
                 output = []
-            for i, s in enumerate(ordered_statuses(expected, output, crashed, assertion)):
+            for i, s in enumerate(ordered_statuses(expected, output, assertion)):
                 if first - 1 + i < len(parts):
                     parts[first - 1 + i] = s
             total += ms
@@ -361,8 +358,6 @@ def linqpad_2025_days(year):
         yield entry(year, day, 'c#-lp', ms, parts)
 
 
-# --- years -----------------------------------------------------------------------------------------
-
 def linq_2017_2019(year):
     def scripts(day):
         folder = ROOT / str(year) / 'aoc' / f'day{day}'
@@ -383,7 +378,6 @@ def linq_2018():
 
 
 YEARS = {
-    # year: [(toolchain needed, days producer), ...]
     2016: [('', lambda: python_days(2016))],
     2017: [('lprun', lambda: linq_2017_2019(2017))],
     2018: [('lprun', linq_2018), ('dotnet', lambda: csharp_days(2018, 'aoc'))],
@@ -403,22 +397,13 @@ YEARS = {
 
 def available(tool):
     if tool == 'jupyter':
-        try:
-            import nbclient  # noqa: F401
-            return True
-        except ImportError:
-            return False
+        return importlib.util.find_spec('nbclient') is not None
     return not tool or shutil.which(tool) is not None
 
 
 def load(year):
     path = ROOT / str(year) / 'results.json'
-    entries = json.loads(path.read_text()) if path.exists() else []
-    for e in entries:
-        if isinstance(e.get('ms'), list):  # older format: per-part times
-            times = [m for m in e['ms'] if m is not None]
-            e['ms'] = sum(times) if times else None
-    return {e['day']: e for e in entries}
+    return {e['day']: e for e in json.loads(path.read_text())} if path.exists() else {}
 
 
 def save(year, by_day):
@@ -446,8 +431,6 @@ def update(year):
             by_day[day] = entry(year, day, lang, parts=['fail', 'fail'], note=f'slow, not run ({length}); AOC_SLOW=1 runs it')
     save(year, by_day)
 
-
-# --- README ----------------------------------------------------------------------------------------
 
 GLYPHS = {'correct': '★', 'false': '✗', 'fail': '‼', 'missing': '·'}
 BEGIN, END = '<!-- results:begin -->', '<!-- results:end -->'
