@@ -43,12 +43,16 @@ function loadViz(day) {
 function renderPuzzle(md) {
   md = md.replace(/\n(?:At this point, you should|Both parts of this puzzle are complete)[\s\S]*$/, '\n');
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const inline = s => esc(s)
+  const inline = s => {
+    const codes = []; // set code spans aside so *em* can't reach into them
+    return esc(s)
     .replace(/\\([-*_`\\[\]])/g, (_, c) => `&#${c.charCodeAt(0)};`)
-    .replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`)
+    .replace(/`([^`]+)`/g, (_, c) => `\0${codes.push(c) - 1}\0`)
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
-      `<a href="${u.startsWith('/') ? 'https://adventofcode.com' + u : u}" target="_blank" rel="noopener">${t}</a>`);
+      `<a href="${u.startsWith('/') ? 'https://adventofcode.com' + u : u}" target="_blank" rel="noopener">${t}</a>`)
+    .replace(/\0(\d+)\0/g, (_, i) => `<code>${codes[i].replace(/\*(\S[^*\s]*)\*/g, '<em>$1</em>')}</code>`);
+  };
   const out = [], lines = md.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];

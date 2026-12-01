@@ -1,19 +1,19 @@
 // Day 0 viz: two number lines, left list and right list. Part 1 joins the
 // sorted lists pair by pair (the slant of each rung is its distance); part 2
 // lights up every left number that also appears on the right, thicker the more
-// often it does. Driven by the taps on @l, @r, $p1 and $p2.
+// often it does. Driven by the taps on @left, @right, $sum and $score.
 (window.AOC_VIZ ??= {})[0] = {
-  watch: ['@l', '@r', '$p1', '$p2'],
+  watch: ['@left', '@right', '$sum', '$score'],
 
   play(root, trace, { speed, onPos, onLine }) {
     let L = [], R = [];
     const steps = []; // { part, k, total, line }
     let k1 = 0, k2 = 0;
     for (const [name, v, line] of trace) {
-      if (name === '@l') L = v.map(Number);
-      else if (name === '@r') R = v.map(Number);
-      else if (name === '$p1') steps.push({ part: 1, k: k1++, total: Number(v), line });
-      else if (name === '$p2') steps.push({ part: 2, k: k2++, total: Number(v), line });
+      if (name === '@left') L = v.map(Number);
+      else if (name === '@right') R = v.map(Number);
+      else if (name === '$sum') steps.push({ part: 1, k: k1++, total: Number(v), line });
+      else if (name === '$score') steps.push({ part: 2, k: k2++, total: Number(v), line });
     }
     const n = Math.min(L.length, R.length);
     if (!n) { root.textContent = 'nothing to show'; return { stop() {}, toggle: () => false }; }
