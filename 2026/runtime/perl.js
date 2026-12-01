@@ -154,6 +154,7 @@ const BINARY = {
 const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '||=', '&&=', '//=']);
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
+const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
 const NAMED_UNARY = new Set(['int', 'abs', 'defined']);
 const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'split', 'chomp']);
 
@@ -162,7 +163,7 @@ function parse(src) {
   let p = 0;
   const peek = () => toks[p];
   const next = () => toks[p++];
-  const isOp = (v, t = peek()) => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) && t.value === v;
+  const isOp = (v, t = peek()) => opText(t) === v;
   const expect = v => {
     const t = next();
     if (!isOp(v, t)) throw new PerlError(`expected "${v}" but found "${t.value ?? t.type}"`, t.line);
@@ -227,7 +228,7 @@ function parse(src) {
     let left = prefix();
     for (;;) {
       const t = peek();
-      const op = (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
+      const op = opText(t);
       if (op === '++' || op === '--') { next(); left = { type: 'postfix', op, e: left, line: t.line }; continue; }
       const bp = BINARY[op];
       if (!bp || bp[0] < minBp) break;
