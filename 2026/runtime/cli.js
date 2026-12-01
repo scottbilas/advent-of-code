@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // node runtime/cli.js script.pl [input]   (input defaults to stdin)
-import { readFileSync } from 'node:fs';
-import { run, PerlError } from './perl.js';
+const { readFileSync } = require('node:fs');
+const { run, PerlError } = require('./perl.js');
 
 const [script, inputFile] = process.argv.slice(2);
 if (!script) { console.error('usage: cli.js script.pl [input]'); process.exit(2); }
