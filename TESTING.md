@@ -45,9 +45,10 @@ Beyond each language's toolchain (.NET SDK, Python 3, Go, Node, Julia):
 ## Results grid
 
 `python update_results.py [YEAR ...]` runs the solvers (every year by default), records each puzzle
-part's status and each day's solve time in `<year>/results.json`, and rebuilds the grid in
-`README.md`. A year whose toolchain isn't available (e.g. `lprun` off Windows) keeps its previous
-results, as do slow days unless `AOC_SLOW=1`. The format is documented at the top of the script.
+part's status and each day's solve time in `<year>/results.json`, and redraws the grid in
+`results-light.svg` and `results-dark.svg`, which `README.md` shows (`--readme` only redraws). A year
+whose toolchain isn't available (e.g. `lprun` off Windows) keeps its previous results, as do slow days
+unless `AOC_SLOW=1`. The format is documented at the top of the script.
 
 ## Slow tests (skipped by default)
 
