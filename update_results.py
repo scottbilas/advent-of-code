@@ -23,6 +23,7 @@ Windows only) is skipped; either way, the previous results are kept.
 import html
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -407,6 +408,8 @@ BEGIN, END = '<!-- results:begin -->', '<!-- results:end -->'
 TIME_STEPS = [(10, '<10ms'), (100, '<100ms'), (1000, '<1s'), (10_000, '<10s'), (60_000, '<1m'), (float('inf'), '≥1m')]
 TIME_FILLS = ['#2c8c99', '#46a37a', '#9cc356', '#f1c84b', '#ef8c3a', '#d4473e']
 BAD = '#cf222e'
+ALL_PART1 = '#2da44e'
+STAR = '#e3b341'
 # no background: each theme's text and outline colours suit GitHub's page colour for it
 THEMES = {'light': {'text': '#1f2328', 'muted': '#656d76', 'empty': '#afb8c1'},
           'dark': {'text': '#e6edf3', 'muted': '#8d96a0', 'empty': '#4d5560'}}
@@ -447,16 +450,39 @@ def lang_marker(x, y, w, h, lang, t):
             'fill="#000" fill-opacity=".5"/>')
 
 
+def star(cx, cy, r, fill):
+    points = ' '.join(f'{cx + rr * math.sin(i * math.pi / 5):.1f},{cy - rr * math.cos(i * math.pi / 5):.1f}'
+                      for i, rr in zip(range(10), [r, r * .45] * 5))
+    return f'<polygon points="{points}" fill="{fill}"/>'
+
+
+def summary_mark(entries, x, y, w, h, t):
+    """A star if every part is solved, a green bar if every part 1 is, else a faint track."""
+    cx, cy = x + w / 2, y + h / 2
+    if all(p == 'correct' for e in entries for p in e['parts']):
+        return star(cx, cy, min(w, h) / 2 + 1, STAR)
+    if all(e['parts'][0] == 'correct' for e in entries):
+        return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="2" fill="{ALL_PART1}"/>'
+    if w < h:
+        return f'<rect x="{cx - 1:g}" y="{y:g}" width="2" height="{h:g}" rx="1" fill="{t["empty"]}"/>'
+    return f'<rect x="{x:g}" y="{cy - 1:g}" width="{w:g}" height="2" rx="1" fill="{t["empty"]}"/>'
+
+
 def results_svg(years, data, langs, t):
-    """Years down, days across; each day is split into one box per puzzle part."""
-    cw, ch, gap, left, top = 20, 24, 3, 40, 18
+    """Years down, days across; each day is split into one box per puzzle part. Each year and each day across
+    years also gets a summary mark between its label and the grid."""
+    cw, ch, gap, left, top, mark = 20, 24, 3, 56, 34, 10
     days = max(day_count(y) for y in years)
     right = left + days * (cw + gap)
-    out = [svg_text(left + (d - 1) * (cw + gap) + cw / 2, 12, d, t['muted'], 9.5, text_anchor='middle')
-           for d in range(1, days + 1)]
+    out = []
+    for d in range(1, days + 1):
+        x = left + (d - 1) * (cw + gap)
+        out.append(svg_text(x + cw / 2, 12, d, t['muted'], 9.5, text_anchor='middle'))
+        out.append(summary_mark([data[y][d] for y in years if d in data[y]], x + 2, 18, cw - 4, mark, t))
     for row, y in enumerate(years):
         top_y = top + row * (ch + gap)
-        out.append(svg_text(left - 6, top_y + ch / 2 + 4, y, t['text'], 11, text_anchor='end', font_weight=600))
+        out.append(svg_text(left - mark - 10, top_y + ch / 2 + 4, y, t['text'], 11, text_anchor='end', font_weight=600))
+        out.append(summary_mark(list(data[y].values()), left - mark - 5, top_y + 2, mark, ch - 4, t))
         for day, e in data[y].items():
             x = left + (day - 1) * (cw + gap)
             if all(p == 'missing' for p in e['parts']):
@@ -485,6 +511,14 @@ def results_svg(years, data, langs, t):
         x += 24 + 5.5 * len(label)
     out += [part_box('correct', x + i * 7.5, y - 1, 6.5, 15, 50, t) for i in range(2)]
     out.append(lang_marker(x, y - 1, 14, 15, 'c#', t) + svg_text(x + 19, y + 10, "not the year's main language", t['text']))
+    y, x = y + 20, 4
+    out.append(svg_text(x, y + 10, 'Each year (left) and day (top) overall:', t['muted']))
+    x += 200
+    for i, label in enumerate(('every part solved', 'every part 1 solved', 'neither')):
+        entries = [[{'parts': ['correct']}], [{'parts': ['correct', 'missing']}], [{'parts': ['missing']}]][i]
+        out.append(summary_mark(entries, x, y, 6, 12, t) if i else summary_mark(entries, x - 1, y, 8, 12, t))
+        out.append(svg_text(x + 12, y + 10, label, t['text']))
+        x += 30 + 5.5 * len(label)
     width, height = right + 100, y + 18
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
             f'font-family="{FONT}">{"".join(out)}</svg>\n')
