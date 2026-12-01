@@ -411,8 +411,8 @@ BAD = '#cf222e'
 ALL_PART1 = '#2da44e'
 STAR = '#e3b341'
 # no background: each theme's text and outline colours suit GitHub's page colour for it
-THEMES = {'light': {'text': '#1f2328', 'muted': '#656d76', 'empty': '#afb8c1'},
-          'dark': {'text': '#e6edf3', 'muted': '#8d96a0', 'empty': '#4d5560'}}
+THEMES = {'light': {'text': '#1f2328', 'muted': '#656d76', 'empty': '#848d97'},
+          'dark': {'text': '#e6edf3', 'muted': '#8d96a0', 'empty': '#656d76'}}
 FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
