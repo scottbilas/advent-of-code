@@ -194,7 +194,15 @@ function parse(src) {
     const t = peek();
     if (isOp(';')) { next(); return null; }
     if (t.type === 'ident') {
-      if (t.value === 'use' || t.value === 'no') { while (!isOp(';')) next(); next(); return null; }
+      if (t.value === 'use' || t.value === 'no') {
+        next();
+        const what = peek().type === 'num' || /^v\d+$/.test(peek().value) ? 'version' : peek().value;
+        // Pragmas that change meaning (integer, bigint, ...) must not be ignored silently.
+        if (!['feature', 'strict', 'warnings', 'version'].includes(what)) unsupported(`${t.value} ${what}`);
+        while (!isOp(';')) next();
+        next();
+        return null;
+      }
       if (t.value === 'while') {
         next(); expect('(');
         let cond = expr();
@@ -311,7 +319,7 @@ function parse(src) {
     const name = t.value;
     if (NAMED_UNARY.has(name)) {
       if (isOp('(')) { next(); const a = isOp(')') ? [] : [expr(0)]; expect(')'); return { type: 'call', name, args: a, line: t.line }; }
-      const ends = endOfList() || (peek().type === 'op' && BINARY[peek().value]);
+      const ends = endOfList() || (peek().type === 'op' && BINARY[peek().value] && peek().value !== '-' && peek().value !== '+'); // abs -7
       return { type: 'call', name, args: ends ? [] : [expr(NAMED_UNARY_BP)], line: t.line };
     }
     if (LIST_OPS.has(name)) {
@@ -628,7 +636,7 @@ class Interp {
     return m;
   }
 
-  isListTarget(t) { return t.type === 'list' || (t.type === 'var' && t.sigil === '@'); }
+  isListTarget(t) { return t.type === 'list' || t.type === 'paren' || (t.type === 'var' && t.sigil === '@'); }
 
   // (LIST) = ... and @a = ...; returns the right side's values (in scalar
   // context Perl gives their count).
@@ -636,7 +644,7 @@ class Interp {
     const values = this.list(n.value);
     if (n.target.type === 'var') { this.setArray(n.target.name, values); return values; }
     let i = 0;
-    for (const t of n.target.items) {
+    for (const t of n.target.type === 'paren' ? [n.target.e] : n.target.items) {
       if (t.type === 'var' && t.sigil === '@') { this.setArray(t.name, values.slice(i)); i = values.length; }
       else this.lvalue(t).set(values[i++]);
     }

@@ -56,7 +56,7 @@ sub input_file ($b) {
     return $name;
 }
 
-# Run a solver; returns (stdout, { 1 => ans, 2 => ans }, ms).
+# Run a solver; returns (stdout, { 1 => ans, 2 => ans }, ms, exit status).
 sub run (@cmd) {
     require Time::HiRes;
     my $t = Time::HiRes::time();
@@ -64,9 +64,10 @@ sub run (@cmd) {
     local $/;
     my $out = <$p> // '';
     close $p;
+    my $exit = $? >> 8;
     my $ms = int((Time::HiRes::time() - $t) * 1000);
     my %ans = $out =~ /^([12]):\s*(.*?)\s*$/mg;
-    return ($out, \%ans, $ms);
+    return ($out, \%ans, $ms, $exit);
 }
 
 sub native ($day, $in) { run('perl', "$ROOT/aoc/day$day.solver.pl", $in) }

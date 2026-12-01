@@ -17,9 +17,11 @@ for my $day (@days) {
     -f $file or die "day $day isn't promoted (no $file)\n";
     for my $b (Checks::parse($file, $day)) {
         my $in = Checks::input_file($b);
-        my ($nout, $nans, $nms) = Checks::native($day, $in);
-        my ($jout, $jans, $jms) = Checks::js($day, $in);
+        my ($nout, $nans, $nms, $nexit) = Checks::native($day, $in);
+        my ($jout, $jans, $jms, $jexit) = Checks::js($day, $in);
         my @why;
+        push @why, "native exit status $nexit" if $nexit;
+        push @why, "js exit status $jexit" if $jexit;
         push @why, 'native and js output differ' if $nout ne $jout;
         for my $p (1, 2) {
             push @why, "$_ p$p is blank" for grep { (($_ eq 'native' ? $nans : $jans)->{$p} // 'x') eq '' } qw(native js);
@@ -40,12 +42,16 @@ for my $day (@days) {
 for my $pl (glob "$Checks::ROOT/runtime/t/*.pl") {
     (my $in = $pl) =~ s/\.pl$/.in/;
     $in = '/dev/null' unless -f $in;
-    my ($nout, undef, $nms) = Checks::run('perl', $pl, $in);
-    my ($jout, undef, $jms) = Checks::run('node', "$Checks::ROOT/runtime/cli.js", $pl, $in);
+    my ($nout, undef, $nms, $nexit) = Checks::run('perl', $pl, $in);
+    my ($jout, undef, $jms, $jexit) = Checks::run('node', "$Checks::ROOT/runtime/cli.js", $pl, $in);
     my ($name) = $pl =~ m{([^/]+)\.pl$};
-    printf "%-4s t/%-21s native %5dms  js %5dms%s\n", $nout eq $jout ? 'ok' : 'FAIL', $name, $nms, $jms,
-        $nout eq $jout ? '' : '  (native and js output differ)';
-    $bad++ if $nout ne $jout;
+    my @why;
+    push @why, "native exit status $nexit" if $nexit;
+    push @why, "js exit status $jexit" if $jexit;
+    push @why, 'native and js output differ' if $nout ne $jout;
+    printf "%-4s t/%-21s native %5dms  js %5dms%s\n", @why ? 'FAIL' : 'ok', $name, $nms, $jms,
+        @why ? '  (' . join('; ', @why) . ')' : '';
+    $bad++ if @why;
 }
 
 # The site's baked data must match the repo.

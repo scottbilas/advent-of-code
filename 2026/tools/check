@@ -15,8 +15,9 @@ say "day $day  ($file)", $js ? '  [js runtime]' : '';
 my $bad = 0;
 for my $b (Checks::parse($file, $day)) {
     my $in = Checks::input_file($b);
-    my (undef, $got, $ms) = $js ? Checks::js($day, $in) : Checks::native($day, $in);
+    my (undef, $got, $ms, $exit) = $js ? Checks::js($day, $in) : Checks::native($day, $in);
     my @cols;
+    if ($exit) { push @cols, "FAIL exit status $exit"; $bad++ }
     for my $p (1, 2) {
         my $want = $b->{"p$p"};
         my $have = $got->{$p} // '-';
