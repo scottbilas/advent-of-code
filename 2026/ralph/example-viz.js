@@ -1,4 +1,6 @@
-// Day 0 viz: two number lines, left list and right list. Part 1 joins the
+// Example viz, from the day 0 rehearsal (2024 day 1; its solution is
+// runtime/t/retired-2024-day1-haiku.pl). Not loaded by the site: a pattern to copy.
+// Two number lines, left list and right list. Part 1 joins the
 // sorted lists pair by pair (the slant of each rung is its distance); part 2
 // lights up every left number that also appears on the right, thicker the more
 // often it does. Driven by the taps on @left, @right, $sum and $score.

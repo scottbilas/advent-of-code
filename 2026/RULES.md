@@ -64,7 +64,7 @@ changing code to keep them passing. So:
 - The Solver may run its own solution on the real input (the input gives
   nothing away) and on any data I paste into the chat.
 - Enforcement: deny rules in the local Claude Code settings plus a sandbox
-  read-deny on `~/.aoc-private`. **Day 0 test:** ask the Solver to read that
+  read-deny on `~/.aoc-private`. **Setup test:** ask the Solver to read that
   folder and make sure it can't.
 - Later idea, off by default: a `blind-check N` the Solver may run, which
   prints only `p1 ok / p2 FAIL` and no data. I'd enable it per day if I ever
@@ -163,7 +163,7 @@ prints the result.
   every block that has answers.
 - **Regression scripts:** `runtime/t/*.pl` (with an optional `NAME.in` as
   input) are checked by `test` against native `perl`, with no answers needed.
-  When a day stops being a test (day 0, for example), its solution moves there
+  When a day stops being a test (a rehearsal day, say), its solution moves there
   as `retired-YYYY-dayN.pl`, so the features it used stay covered. Add one
   whenever a fix needs pinning down.
 - **Copilot review:** `.github/instructions/solutions.instructions.md` tells
@@ -219,6 +219,8 @@ prints the result.
 - **Perl is for solutions only.** Every tool, loop and helper is Python, run
   with `uv` as a PEP 723 script (`uv run tools/x.py`), with dependencies
   declared inline and pinned.
+- **Command lines are parsed with docopt-ng**, never `argparse` or by hand.
+  The module docstring is the usage text.
 - **Cross-platform:** everything has to work on Windows, macOS and Linux. Use
   `pathlib`, pass commands to `subprocess` as lists (no shell), don't rely on
   shebangs or on `/dev/null`.

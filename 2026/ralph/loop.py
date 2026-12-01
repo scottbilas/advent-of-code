@@ -1,19 +1,29 @@
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["docopt-ng==0.9.0"]
 # ///
-"""uv run ralph/loop.py ROLE [--max N]  -- runs ralph/ROLE.md in fresh `claude -p`
-sessions, one pass at a time, committing after each pass, until a pass replies DONE.
+"""Run ralph/<role>.md in fresh `claude -p` sessions, one pass at a time,
+committing after each pass, until a pass replies DONE.
+
 Stops (leaving the tree as is, uncommitted) if a pass edits a path outside the
 prompt's "may edit:" line, or after two passes in a row change nothing.
-RALPH_MODEL / RALPH_EFFORT override the default haiku / medium."""
+RALPH_MODEL / RALPH_EFFORT override the default haiku / medium.
 
-import argparse
+Usage:
+  loop.py <role> [--max=<n>]
+
+Options:
+  --max=<n>  Most passes to run [default: 10].
+"""
+
 import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from docopt import docopt
 
 HERE = Path(__file__).resolve().parent
 sys.stdout.reconfigure(newline="\n")  # the repo is LF everywhere, Windows included
@@ -33,12 +43,10 @@ def changed_paths() -> list[str]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("role")
-    ap.add_argument("--max", type=int, default=10)
-    a = ap.parse_args()
+    args = docopt(__doc__)
+    role, max_passes = args["<role>"], int(args["--max"])
 
-    prompt_file = HERE / f"{a.role}.md"
+    prompt_file = HERE / f"{role}.md"
     if not prompt_file.is_file():
         sys.exit(f"no {prompt_file}")
     prompt = prompt_file.read_text(encoding="utf-8")
@@ -52,8 +60,8 @@ def main() -> int:
     model = os.environ.get("RALPH_MODEL", "haiku")
     effort = os.environ.get("RALPH_EFFORT", "medium")
     idle = 0
-    for n in range(1, a.max + 1):
-        print(f"=== {a.role} pass {n} ({model}, {effort})", flush=True)
+    for n in range(1, max_passes + 1):
+        print(f"=== {role} pass {n} ({model}, {effort})", flush=True)
         # The prompt goes in on stdin: Windows command lines are short and quote badly.
         p = subprocess.run(
             [claude, "-p", "--model", model, "--effort", effort,
@@ -74,18 +82,18 @@ def main() -> int:
         if changed:
             subject = next((l for l in out.splitlines() if l.strip() and l.strip() != "DONE"), "changes")[:72]
             git("add", "-A", *may)
-            git("commit", "-q", "-m", f"2026 {a.role} (Ralph pass {n}): {subject}\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+            git("commit", "-q", "-m", f"2026 {role} (Ralph pass {n}): {subject}\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
             idle = 0
         else:
             idle += 1
 
         if re.search(r"^DONE\s*\Z", out, re.M):
-            print(f"=== {a.role}: DONE after {n} pass{'es' if n > 1 else ''}")
+            print(f"=== {role}: DONE after {n} pass{'es' if n > 1 else ''}")
             return 0
         if idle >= 2:
-            print(f"=== {a.role}: two passes in a row changed nothing; stopping")
+            print(f"=== {role}: two passes in a row changed nothing; stopping")
             return 1
-    print(f"=== {a.role}: still not DONE after {a.max} passes")
+    print(f"=== {role}: still not DONE after {max_passes} passes")
     return 1
 
 

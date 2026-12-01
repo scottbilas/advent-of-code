@@ -1,13 +1,22 @@
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["docopt-ng==0.9.0"]
 # ///
-"""uv run tools/bake_site.py [--check]  -- bakes every promoted day (solution, input,
-checks, puzzle text) into web/data.js, so the site opens straight from file://.
---check: exit 1 if web/data.js is stale (test.py runs this)."""
+"""Bake every promoted day (solution, input, checks, puzzle text) into
+web/data.js, so the site opens straight from file://.
+
+Usage:
+  bake_site.py [--check]
+
+Options:
+  --check  Only check: exit 1 if web/data.js is stale.
+"""
 
 import json
 import re
 import sys
+
+from docopt import docopt
 
 import aoclib
 
@@ -42,7 +51,7 @@ def build() -> str:
 
 def main() -> int:
     js = build()
-    if "--check" in sys.argv[1:]:
+    if docopt(__doc__)["--check"]:
         have = read(OUT) or ""
         if have != js:
             print("web/data.js is stale: run uv run tools/bake_site.py")

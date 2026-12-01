@@ -20,7 +20,7 @@ Each pass:
    (`aoc/dayN.solver.pl`). Design a visualization that shows how **this
    solution** works: the data it builds and the answer accumulating. Drive it
    with `watch` on the solution's own variable names (`$x`, `@x`). Copy the
-   structure of an existing `web/viz/*.js`.
+   structure of `ralph/example-viz.js` or an existing `web/viz/*.js`.
 5. Make it look good: use the theme's CSS variables, work in light and dark
    mode and at phone width, and use no outside dependencies. It must play to the
    end within 30 seconds at full speed, even on the real input.

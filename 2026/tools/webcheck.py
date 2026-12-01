@@ -1,31 +1,34 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["playwright==1.63.0"]
+# dependencies = ["docopt-ng==0.9.0", "playwright==1.63.0"]
 # ///
-"""uv run tools/webcheck.py [N...] [--shots DIR]  -- opens the site from file://
-in headless Chromium. For each day: no page errors, "Run all checks" shows no
-failure, and the viz (if any) plays to the end. Saves a screenshot per day.
-Exit 0 only when all pass.
+"""Open the site from file:// in headless Chromium and check every day (or the
+given ones): no page errors, "Run all checks" shows no failure, and the viz (if
+any) plays to the end. Saves a screenshot per day. Exits 0 only when all pass.
 
-First run on a new machine: uv run --with playwright==1.63.0 playwright install chromium"""
+First run on a new machine: uv run --with playwright==1.63.0 playwright install chromium
+
+Usage:
+  webcheck.py [<day>...] [--shots=<dir>]
+
+Options:
+  --shots=<dir>  Where to save screenshots (default: aoc2026-webcheck in the temp folder).
+"""
 
 import re
 import sys
 import tempfile
 from pathlib import Path
 
+from docopt import docopt
 from playwright.sync_api import Error, TimeoutError, sync_playwright
 
 import aoclib
 
 
 def main() -> int:
-    args = sys.argv[1:]
-    shots = Path(tempfile.gettempdir()) / "aoc2026-webcheck"
-    if "--shots" in args:
-        i = args.index("--shots")
-        shots = Path(args[i + 1]).resolve()
-        del args[i:i + 2]
+    args = docopt(__doc__)
+    shots = Path(args["--shots"]).resolve() if args["--shots"] else Path(tempfile.gettempdir()) / "aoc2026-webcheck"
     shots.mkdir(parents=True, exist_ok=True)
     url = (aoclib.ROOT / "web" / "index.html").as_uri()
 
@@ -41,7 +44,7 @@ def main() -> int:
                 and errors.append(m.text))
 
         page.goto(url)
-        days = [int(a) for a in args] or page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
+        days = [int(d) for d in args["<day>"]] or page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
         bad = 0
         for day in days:
             errors.clear()

@@ -1,21 +1,30 @@
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["docopt-ng==0.9.0"]
 # ///
-"""uv run tools/check.py N [--js]  -- MY command. Runs dayN against its checks:
-~/.aoc-private/2026/dayN.checks while in progress, tests/dayN.checks once promoted."""
+"""Run a day's solution against its checks. My command, while solving.
+
+Uses ~/.aoc-private/2026/dayN.checks while in progress, tests/dayN.checks once
+promoted.
+
+Usage:
+  check.py <day> [--js]
+
+Options:
+  --js  Run with the JS runtime instead of native perl.
+"""
 
 import sys
+
+from docopt import docopt
 
 import aoclib
 
 
 def main() -> int:
-    args = sys.argv[1:]
-    use_js = "--js" in args
-    days = [a for a in args if a.isdigit()]
-    if not days:
-        sys.exit("usage: uv run tools/check.py N [--js]")
-    day = int(days[0])
+    args = docopt(__doc__)
+    use_js = args["--js"]
+    day = int(args["<day>"])
     path = aoclib.checks_path(day) or sys.exit(f"no checks file for day {day}")
     script = aoclib.solver(day)
     if not script.is_file():
