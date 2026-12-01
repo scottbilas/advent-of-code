@@ -7,3 +7,4 @@ temp
 
 **/*.unity/Library
 **/.vscode/settings.json
+__pycache__

@@ -36,7 +36,7 @@ namespace Aoc2019
             if (count != 0)
                 throw new InvalidOperationException("unexpected yield while disassembling");
 
-            return disasm.SelectStrings();
+            return disasm.SelectToStrings();
         }
 
         public IEnumerable<int> Run(params int[] inputs)
@@ -322,7 +322,7 @@ namespace Aoc2019
             if (count != 0)
                 throw new InvalidOperationException("unexpected yield while disassembling");
 
-            return disasm.SelectStrings();
+            return disasm.SelectToStrings();
         }
 
         public IEnumerable<BigInteger> Run(params BigInteger[] inputs)

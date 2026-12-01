@@ -13,3 +13,4 @@ iteration_utilities = "^0.10.1"
 
 [tool.poetry.dev-dependencies]
 pudb = "^2019.2"
+pytest = "*"

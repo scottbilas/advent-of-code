@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using Unity.Coding.Utils;
 using static Aoc2019.MiscStatics;
@@ -7,6 +8,8 @@ namespace Aoc2019
 {
     class IntCodeVMTests
     {
+        static NPath ThisDir([CallerFilePath] string path = null) => path.ToNPath().Parent;
+
         [Test]
         public void Test()
         {
@@ -31,7 +34,7 @@ namespace Aoc2019
         [Test]
         public void Test3()
         {
-            var disasm = new IntCodeVM(@"C:\proj\advent-of-code\2019\aoc\day5\day5.input.txt".ToNPath().ReadAllInts()).Disassemble();
+            var disasm = new IntCodeVM(ThisDir().Combine("../aoc/day5/day5.input.txt").ReadAllInts()).Disassemble();
             Console.WriteLine(disasm.StringJoin("\n"));
         }
     }

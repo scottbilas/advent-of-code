@@ -17,7 +17,7 @@ namespace Aoc2019
 
         public string[] ExtractResults(int day = 0)
         {
-            var dayName = day == 0 ? DayName : $"day{day}";
+            var dayName = day == 0 ? DayName.ToLower() : $"day{day}";
 
             return Regex
                 .Matches(

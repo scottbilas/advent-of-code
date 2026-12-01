@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Shouldly;
@@ -12,7 +11,8 @@ namespace Aoc2019
         [Test, Parallelizable(ParallelScope.Children)]
         public void TestDay([Range(1, 25)] int day)
         {
-            day.ShouldNotBe(22, "day 22 still WIP");
+            if (day == 22)
+                Assert.Ignore("day 22 still WIP");
 
             var testDir = AocDir.Combine($"day{day}");
             if (!testDir.DirectoryExists())
@@ -22,18 +22,18 @@ namespace Aoc2019
             if (!script.FileExists())
                 Assert.Ignore("This day solved with something other than linqpad");
 
+            if (!Lprun.IsAvailable)
+                Assert.Ignore("lprun not found");
+
             var expected = ExtractResults(day);
 
-            var (stdout, stderr) = (new List<string>(), new List<string>());
-            ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", script.FileName }, testDir, stdout, stderr);
+            var (exitCode, results, stderr) = Lprun.Run(script.ToString());
             if (stderr.Any())
-                Assert.Fail(stderr.StringJoin("\n"));
-
-            var results = stdout.Select(s => s.Trim()).Where(s => s.Any()).ToArray();
+                Assert.Fail(stderr);
             if (results.Any() && results[0].Contains("Exception"))
                 Assert.Fail(results.StringJoin("\n"));
-            else
-                results.ShouldBe(expected);
+            exitCode.ShouldBe(0, "lprun exit code");
+            results.ShouldBe(expected);
         }
     }
 }

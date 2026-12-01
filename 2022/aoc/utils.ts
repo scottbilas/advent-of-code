@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs'
+import { isDeepStrictEqual } from 'util'
 import { hash, IComparable } from 'tstl'
 
 // test-related
@@ -13,13 +14,14 @@ export function check(name, solver, expected) {
     const result = solver()
     const end = new Date().getTime()
 
-    if (result === expected) {
+    if (isDeepStrictEqual(result, expected)) { // so array answers compare by value
         console.log(`√ ${name} (${prettyMs(end - start)})`)
     }
     else {
         console.log(`× ${name} (${prettyMs(end - start)})`)
         console.log(`    Result: ${result}`)
         console.log(`  Expected: ${expected}`)
+        process.exitCode = 1 // keep running the other checks, but fail the run
     }
 }
 

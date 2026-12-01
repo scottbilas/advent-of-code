@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NiceIO;
 using NUnit.Framework;
 using Shouldly;
+using Unity.Coding.Editor;
 
 namespace AllDays
 {
@@ -23,6 +23,9 @@ namespace AllDays
             if (!scripts.Any())
                 Assert.Ignore("This day solved with something other than linqpad");
 
+            if (!Lprun.IsAvailable)
+                Assert.Ignore("lprun not found");
+
             foreach (var script in scripts)
             {
                 var expected = Regex
@@ -32,25 +35,9 @@ namespace AllDays
                     .Select(m => m.Groups[1].Value)
                     .ToArray();
 
-                string[] results;
-                using (var process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "lprun",
-                    Arguments = $"-optimize {script}",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                }))
-                {
-                    results = process.StandardOutput.ReadToEnd()
-                        .Split('\n').Select(s => s.Trim()).Where(s => s.Any())
-                        .ToArray();
-
-                    process.StandardError.ReadToEnd().ShouldBe("");
-
-                    process.WaitForExit();
-                }
-
+                var (exitCode, results, stderr) = Lprun.Run(script.ToString());
+                stderr.ShouldBe("");
+                exitCode.ShouldBe(0, "lprun exit code");
                 results.ShouldBe(expected);
             }
         }

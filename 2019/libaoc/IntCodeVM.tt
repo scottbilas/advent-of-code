@@ -42,7 +42,7 @@ foreach (var type in new[] { "int", "BigInteger" }) {
             if (count != 0)
                 throw new InvalidOperationException("unexpected yield while disassembling");
 
-            return disasm.SelectStrings();
+            return disasm.SelectToStrings();
         }
 
         public IEnumerable<<#=type#>> Run(params <#=type#>[] inputs)

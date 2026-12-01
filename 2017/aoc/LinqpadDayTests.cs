@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Shouldly;
@@ -20,18 +19,18 @@ namespace Aoc2017
             if (!script.FileExists())
                 Assert.Ignore("This day solved with something other than linqpad");
 
+            if (!Lprun.IsAvailable)
+                Assert.Ignore("lprun not found");
+
             var expected = ExtractResults(day);
 
-            var (stdout, stderr) = (new List<string>(), new List<string>());
-            ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", script.FileName }, testDir, stdout, stderr);
+            var (exitCode, results, stderr) = Lprun.Run(script.ToString());
             if (stderr.Any())
-                Assert.Fail(stderr.StringJoin("\n"));
-
-            var results = stdout.Select(s => s.Trim()).Where(s => s.Any()).ToArray();
+                Assert.Fail(stderr);
             if (results.Any() && results[0].Contains("Exception"))
                 Assert.Fail(results.StringJoin("\n"));
-            else
-                results.ShouldBe(expected);
+            exitCode.ShouldBe(0, "lprun exit code");
+            results.ShouldBe(expected);
         }
     }
 }
