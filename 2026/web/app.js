@@ -22,7 +22,7 @@ let cur = null;      // { meta, blocks, viz }
 let picked = 'input';
 let player = null;
 
-const parseAnswers = out => Object.fromEntries([...out.matchAll(/^([12]):\s*(.*?)\s*$/gm)].map(m => [m[1], m[2]]));
+const parseAnswers = out => Object.fromEntries([...out.matchAll(/^([12]):[ \t]*(.*?)[ \t\r]*$/gm)].map(m => [m[1], m[2]]));
 const fmtMs = ms => ms < 1000 ? `${ms.toFixed(ms < 10 ? 1 : 0)}ms` : `${(ms / 1000).toFixed(2)}s`;
 
 // Viz scripts register themselves in AOC_VIZ; a <script> tag works from file://.

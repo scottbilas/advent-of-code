@@ -36,10 +36,15 @@ def git(*args: str) -> str:
 
 
 def changed_paths() -> list[str]:
+    """Every path a change touches, including the source of a rename or copy,
+    which -z output gives as its own record after the destination."""
+    records = iter(git("status", "--porcelain", "-z", "--untracked-files=all").split("\0"))
     paths = []
-    for entry in git("status", "--porcelain", "-z", "--untracked-files=all").split("\0"):
-        if entry:
-            paths.append(entry[3:])
+    for rec in records:
+        if rec:
+            paths.append(rec[3:])
+            if "R" in rec[:2] or "C" in rec[:2]:
+                paths.append(next(records))
     return paths
 
 
