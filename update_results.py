@@ -73,7 +73,8 @@ def run(cmd, cwd, env=None, timeout=2 * 60 * 60):
     """Run a command; a hang counts as a crash (exit code None) rather than stopping everything."""
     start = time.perf_counter()
     try:
-        result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        # explicit: Windows' default code page would garble the √/× that node and julia print
+        result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired as x:
         out = lambda b: b.decode(errors='replace') if isinstance(b, bytes) else (b or '')
         result = subprocess.CompletedProcess(cmd, None, out(x.stdout))
@@ -208,10 +209,16 @@ def go_days(year):
         else:
             t.setdefault(ev['Test'], None)
     for day in range(1, day_count(year) + 1):
-        keys = [(day, p) for p in range(1, part_count(year, day) + 1)]
-        parts = ['missing' if k not in tests else 'correct' if all(tests[k].values()) else 'fail' for k in keys]
-        ran = any(k in tests for k in keys)
-        yield entry(year, day, 'go' if ran else None, sum(ms.get(k, 0.0) for k in keys) if ran else None, parts)
+        # a build failure or a panic in an earlier part leaves a part with no test events, so whether
+        # it's solved comes from the source
+        source = ''.join(f.read_text() for f in (folder / 'aoc' / f'day{day}').glob('*_test.go'))
+        parts = []
+        for p in range(1, part_count(year, day) + 1):
+            t = tests.get((day, p))
+            parts.append('missing' if not re.search(rf'^func Test_Part{p}', source, re.M) else
+                         'correct' if t and all(t.values()) else 'fail')
+        solved = any(p != 'missing' for p in parts)
+        yield entry(year, day, 'go' if solved else None, sum(v for (d, _), v in ms.items() if d == day) if solved else None, parts)
 
 
 def csharp_days(year, project):
