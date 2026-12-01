@@ -1,6 +1,7 @@
 #!/usr/bin/env perl
 # test [N...]  -- the cloud gate. For every promoted day (tests/dayN.checks):
 #   native perl stdout == JS runtime stdout, and both match the answers.
+#   Also: runtime/t/*.pl (input t/NAME.in), native == js; and web/data.js is fresh.
 # Exit 0 only when everything is green.
 use feature ':5.36';
 use FindBin;
@@ -9,7 +10,6 @@ use Checks;
 
 my @days = @ARGV ? @ARGV
     : sort { $a <=> $b } map { /day(\d+)\.checks$/ } glob "$Checks::ROOT/tests/day*.checks";
-die "no promoted days in tests/\n" unless @days;
 
 my $bad = 0;
 for my $day (@days) {
@@ -35,5 +35,20 @@ for my $day (@days) {
         }
     }
 }
+# Runtime regression scripts: native perl is the only oracle.
+for my $pl (glob "$Checks::ROOT/runtime/t/*.pl") {
+    (my $in = $pl) =~ s/\.pl$/.in/;
+    $in = '/dev/null' unless -f $in;
+    my ($nout, undef, $nms) = Checks::run('perl', $pl, $in);
+    my ($jout, undef, $jms) = Checks::run('node', "$Checks::ROOT/runtime/cli.js", $pl, $in);
+    my ($name) = $pl =~ m{([^/]+)\.pl$};
+    printf "%-4s t/%-21s native %5dms  js %5dms%s\n", $nout eq $jout ? 'ok' : 'FAIL', $name, $nms, $jms,
+        $nout eq $jout ? '' : '  (native and js output differ)';
+    $bad++ if $nout ne $jout;
+}
+
+# The site's baked data must match the repo.
+system("$FindBin::Bin/site", '--check') == 0 or $bad++;
+
 say $bad ? "$bad failing" : 'all green';
 exit !!$bad;
