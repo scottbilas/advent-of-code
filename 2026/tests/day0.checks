@@ -1,29 +1,19 @@
-# Day 0: dress rehearsal using 2025 day 1
+# Day 0: dress rehearsal using 2024 day 1
 == sample
-L68
-L30
-R48
-L5
-R60
-L55
-L1
-L99
-R14
-L82
--- p1 3
--- p2 6
+3   4
+4   3
+2   5
+1   3
+3   9
+3   3
+-- p1 11
+-- p2 31
 
-== start-on-zero      # R50 lands on 0, then L5 leaves without passing it again
-R50
-L5
+== no-matches         # nothing on the left appears on the right: p2 must print 0
+1   2
 -- p1 1
--- p2 1
-
-== big-spin           # 1000 clicks right from 50: passes 0 ten times
-R1000
--- p1 0
--- p2 10
+-- p2 0
 
 == input
--- p1 1081
--- p2 6689
+-- p1 2580760
+-- p2 25358365
