@@ -229,6 +229,9 @@ prints the result.
 
 ## Supporting scripts
 
+- **Security isn't a goal.** This is for fun: keep things simple and don't
+  harden tools, loops or the site against threats. (Keeping the Solver away
+  from puzzle text and checks is about fair play, not security, and still holds.)
 - **Perl is for solutions only.** Every tool, loop and helper is Python, run
   with `uv` as a PEP 723 script (`uv run tools/x.py`), with dependencies
   declared inline and pinned.
