@@ -503,8 +503,9 @@ def solver_link(year, day):
 
 def day_image(year, day, e, lang):
     t = THEME
+    note = f' - {e["note"]}' if e.get('note') else ''
     if all(p == 'missing' for p in e['parts']):
-        return grid_image(part_box('missing', 0, 0, CW, CH, None, t), CW + GAP, CH + GAP, f'{year} day {day}: not solved')
+        return grid_image(part_box('missing', 0, 0, CW, CH, None, t), CW + GAP, CH + GAP, f'{year} day {day}: not solved{note}')
     n = len(e['parts'])
     w = (CW - (n - 1) * 1.5) / n
     body = ''.join(part_box(p, i * (w + 1.5), 0, w, CH, e['ms'], t) for i, p in enumerate(e['parts']))
@@ -512,7 +513,7 @@ def day_image(year, day, e, lang):
     if other:
         body += lang_marker(0, 0, CW, CH, e['lang'], t)
     alt = (f'{year} day {day}: {" | ".join(e["parts"])}' + (f', {e["ms"]} ms' if e['ms'] is not None else '') +
-           (f' ({e["lang"]})' if other else '') + (f' - {e["note"]}' if e.get('note') else ''))
+           (f' ({e["lang"]})' if other else '') + note)
     return grid_image(body, CW + GAP, CH + GAP, alt, solver_link(year, day))
 
 
