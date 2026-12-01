@@ -19,6 +19,7 @@ my $prompt = do { local $/; <$fh> };
 my ($may) = $prompt =~ /<!--\s*may edit:\s*(.*?)\s*-->/ or die "$prompt_file has no <!-- may edit: ... --> line\n";
 my @may = split ' ', $may;
 
+open STDIN, '<', '/dev/null'; # claude -p otherwise waits for piped input
 my $repo = abs_path("$FindBin::Bin/../..");
 chdir $repo or die;
 die "working tree isn't clean; commit or stash first\n" if `git status --porcelain`;
