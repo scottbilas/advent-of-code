@@ -1,0 +1,80 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["playwright==1.63.0"]
+# ///
+"""uv run tools/webcheck.py [N...] [--shots DIR]  -- opens the site from file://
+in headless Chromium. For each day: no page errors, "Run all checks" shows no
+failure, and the viz (if any) plays to the end. Saves a screenshot per day.
+Exit 0 only when all pass.
+
+First run on a new machine: uv run --with playwright==1.63.0 playwright install chromium"""
+
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import Error, TimeoutError, sync_playwright
+
+import aoclib
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    shots = Path(tempfile.gettempdir()) / "aoc2026-webcheck"
+    if "--shots" in args:
+        i = args.index("--shots")
+        shots = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+    shots.mkdir(parents=True, exist_ok=True)
+    url = (aoclib.ROOT / "web" / "index.html").as_uri()
+
+    with sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch()
+        except Error as e:
+            sys.exit(f"{e}\n\nInstall the browser: uv run --with playwright==1.63.0 playwright install chromium")
+        page = browser.new_page(viewport={"width": 1400, "height": 1200})
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: m.type == "error" and not re.search(r"fonts\.(googleapis|gstatic)", m.text)
+                and errors.append(m.text))
+
+        page.goto(url)
+        days = [int(a) for a in args] or page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
+        bad = 0
+        for day in days:
+            errors.clear()
+            page.goto(f"{url}#day{day}")
+            page.reload()
+            page.wait_for_selector("#results tbody tr", timeout=10_000)
+            has_viz = page.evaluate("!document.querySelector('#viz-panel').hidden")
+            viz_done = None
+            if has_viz:
+                page.evaluate("document.querySelector('#viz-speed').value = 100")
+                try:
+                    page.wait_for_function(
+                        """() => { const m = /^(\\d+) \\/ (\\d+)$/.exec(document.querySelector('#viz-pos').textContent);
+                                   return m && m[1] === m[2]; }""", timeout=30_000)
+                    viz_done = True
+                except TimeoutError:
+                    viz_done = False
+            shot = shots / f"day{day}.png"
+            page.screenshot(path=shot, full_page=True)
+            page.click("#run-all")
+            rows = page.eval_on_selector_all("#results tbody tr", "trs => trs.map(tr => tr.innerText.replace(/\\t/g, '  '))")
+            problems = [f"page error: {e}" for e in errors]
+            problems += [f"check: {r}" for r in rows if re.search("✗|want|–", r)]
+            if has_viz and not viz_done:
+                problems.append("viz did not reach the end within 30s")
+            print(f"{'FAIL' if problems else 'ok  '} day{day}  {len(rows)} checks{', viz' if has_viz else ''}  {shot}")
+            for p in problems:
+                print(f"     {p}")
+            bad += bool(problems)
+        browser.close()
+    print(f"{bad} failing" if bad else "all green")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

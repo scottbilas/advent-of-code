@@ -1,0 +1,83 @@
+# /// script
+# requires-python = ">=3.11"
+# ///
+"""uv run tools/test.py [N...]  -- the cloud gate. For every promoted day
+(tests/dayN.checks): native perl stdout == JS runtime stdout, both match the
+answers, nothing crashes and no answer is blank. Also runtime/t/*.pl (input
+t/NAME.in) must run cleanly with native == js, and web/data.js must be fresh.
+Exit 0 only when everything is green."""
+
+import sys
+
+import aoclib
+import bake_site
+
+
+def check_day(day: int) -> int:
+    path = aoclib.ROOT / "tests" / f"day{day}.checks"
+    if not path.is_file():
+        sys.exit(f"day {day} isn't promoted (no {path})")
+    script = aoclib.solver(day)
+    blocks = aoclib.parse_checks(path, day)
+    bad = 0
+    try:
+        for b in blocks:
+            inp = aoclib.input_file(b)
+            runs = {"native": aoclib.native(script, inp), "js": aoclib.js(script, inp)}
+            why = [f"{k} exit status {r.exit}" for k, r in runs.items() if r.exit]
+            if runs["native"].out != runs["js"].out:
+                why.append("native and js output differ")
+            for p in (1, 2):
+                why += [f"{k} p{p} is blank" for k, r in runs.items() if r.answers.get(p) == ""]
+                if (want := b.answers.get(p)) is not None:
+                    why += [f"{k} p{p} {r.answers.get(p, '-')} != {want}" for k, r in runs.items() if r.answers.get(p) != want]
+            n, j = runs["native"], runs["js"]
+            print(f"{'FAIL' if why else 'ok':<4} day{day:<3} {b.name:<16} native {n.ms:5d}ms  js {j.ms:5d}ms"
+                  + (f"  ({'; '.join(why)})" if why else ""))
+            if why:
+                bad += 1
+                for k, r in runs.items():
+                    for line in (r.out + r.err).splitlines():
+                        print(f"     {k + ':':<8}{line}")
+    finally:
+        aoclib.cleanup(blocks)
+    return bad
+
+
+def check_regressions() -> int:
+    """Native perl is the only oracle; any crash fails, even an identical one."""
+    bad = 0
+    for pl in sorted((aoclib.ROOT / "runtime" / "t").glob("*.pl")):
+        inp = pl.with_suffix(".in")
+        inp = inp if inp.is_file() else None   # no file: stdin, which is the null device
+        runs = {"native": aoclib.native(pl, inp), "js": aoclib.js(pl, inp)}
+        why = [f"{k} exit status {r.exit}" for k, r in runs.items() if r.exit]
+        if runs["native"].out != runs["js"].out:
+            why.append("native and js output differ")
+        n, j = runs["native"], runs["js"]
+        print(f"{'FAIL' if why else 'ok':<4} t/{pl.stem:<21} native {n.ms:5d}ms  js {j.ms:5d}ms"
+              + (f"  ({'; '.join(why)})" if why else ""))
+        if why:
+            bad += 1
+            for k, r in runs.items():
+                for line in (r.out + r.err).splitlines():
+                    print(f"     {k + ':':<8}{line}")
+    return bad
+
+
+def main() -> int:
+    days = [int(a) for a in sys.argv[1:]] or aoclib.promoted_days()
+    bad = sum(check_day(d) for d in days) + check_regressions()
+
+    if bake_site.build() != (bake_site.read(bake_site.OUT) or ""):
+        print("FAIL web/data.js is stale: run uv run tools/bake_site.py")
+        bad += 1
+    else:
+        print("ok   web/data.js is up to date")
+
+    print(f"{bad} failing" if bad else "all green")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

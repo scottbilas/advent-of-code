@@ -6,7 +6,7 @@ Work in `2026/`. Read `RULES.md` and `../AGENTS.md` first.
 
 Each pass:
 
-1. Run `tools/test` and `tools/webcheck`. If either is red, reply `DONE`
+1. Run `uv run tools/test.py` and `uv run tools/webcheck.py`. If either is red, reply `DONE`
    alone on the last line and stop: fixing it isn't your job.
 2. Read `runtime/perl.js` and the code in `web/` (skip `web/data.js`, which
    is generated). Find the **single** most valuable cleanup: dead code,
@@ -14,7 +14,7 @@ Each pass:
    machinery no solved day needs, or a structure that has drifted.
 3. Make that one change. **No behavior change**: no new features, no
    different output, no visual difference on the site.
-4. Run `tools/test` and `tools/webcheck` again. Both must be all green. If
+4. Run `uv run tools/test.py` and `uv run tools/webcheck.py` again. Both must be all green. If
    they aren't, undo your change (`git checkout -- <file>`).
 5. Reply with a first line that works as a commit subject (under 60
    characters) for what you cleaned up. If nothing was clearly

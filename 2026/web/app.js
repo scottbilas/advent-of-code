@@ -1,5 +1,5 @@
 // The site. Plain script, no server needed: everything comes from data.js
-// (baked by tools/site) and runs through runtime/perl.js.
+// (baked by tools/bake_site.py) and runs through runtime/perl.js.
 (function () {
 'use strict';
 

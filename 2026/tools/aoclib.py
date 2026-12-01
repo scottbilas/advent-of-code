@@ -1,0 +1,106 @@
+"""Shared helpers for the 2026 tools. Standard library only, so every PEP 723
+script next to it can import it."""
+
+import re
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent          # 2026/
+PRIVATE = Path.home() / ".aoc-private" / "2026"
+
+
+def checks_path(day: int) -> Path | None:
+    """Private (in progress) checks win over promoted ones."""
+    for p in (PRIVATE / f"day{day}.checks", ROOT / "tests" / f"day{day}.checks"):
+        if p.is_file():
+            return p
+    return None
+
+
+def promoted_days() -> list[int]:
+    return sorted(int(m[1]) for p in (ROOT / "tests").glob("day*.checks") if (m := re.fullmatch(r"day(\d+)\.checks", p.name)))
+
+
+@dataclass
+class Block:
+    name: str
+    input: str | None = None        # None: the real input
+    file: Path | None = None
+    answers: dict = field(default_factory=dict)   # {1: "...", 2: "..."}
+
+
+def parse_checks(path: Path, day: int) -> list[Block]:
+    """'== name' starts a block whose lines are input, verbatim (AoC grids are
+    full of '#'); '-- p1 answer' records an answer. The block named 'input'
+    uses aoc/dayN.input.txt."""
+    blocks: list[Block] = []
+    lines: list[list[str]] = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if m := re.match(r"==\s*(\S+)", line):
+            blocks.append(Block(m[1]))
+            lines.append([])
+        elif m := re.match(r"--\s*p([12])\s+(\S+)", line):
+            if not blocks:
+                raise SystemExit(f"{path}:{n}: answer outside a block")
+            blocks[-1].answers[int(m[1])] = m[2]
+        elif blocks:
+            lines[-1].append(line)
+    for b, ls in zip(blocks, lines):
+        while ls and not ls[-1].strip():   # trailing blank lines separate blocks
+            ls.pop()
+        if b.name == "input":
+            b.file = ROOT / "aoc" / f"day{day}.input.txt"
+        else:
+            b.input = "".join(l + "\n" for l in ls)
+    return blocks
+
+
+def input_file(b: Block) -> Path:
+    if b.file:
+        return b.file
+    # delete=False and closed before use: Windows can't reopen an open temp file.
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", suffix=".txt", delete=False) as f:
+        f.write(b.input)
+    b.file = Path(f.name)
+    return b.file
+
+
+def cleanup(blocks: list[Block]) -> None:
+    for b in blocks:
+        if b.input is not None and b.file:
+            b.file.unlink(missing_ok=True)
+
+
+@dataclass
+class Run:
+    out: str
+    answers: dict
+    ms: int
+    exit: int
+    err: str
+
+
+def run(cmd: list[str]) -> Run:
+    t = time.perf_counter()
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True)
+    ms = int((time.perf_counter() - t) * 1000)
+    # Perl on Windows writes CRLF; the JS runtime never does.
+    out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    answers = {int(m[1]): m[2] for m in re.finditer(r"^([12]):[ \t]*(.*?)[ \t]*$", out, re.M)}
+    return Run(out, answers, ms, p.returncode, p.stderr.decode("utf-8", "replace"))
+
+
+def native(script: Path, inp: Path | None) -> Run:
+    return run(["perl", str(script)] + ([str(inp)] if inp else []))
+
+
+def js(script: Path, inp: Path | None) -> Run:
+    return run(["node", str(ROOT / "runtime" / "cli.js"), str(script)] + ([str(inp)] if inp else []))
+
+
+def solver(day: int) -> Path:
+    return ROOT / "aoc" / f"day{day}.solver.pl"
+

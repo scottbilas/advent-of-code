@@ -17,7 +17,7 @@ Verified on Linux (Ubuntu 24.04), except the LINQPad solvers, which need `lprun`
 | 2023 | Julia | `julia --project=. -e 'using Pkg; Pkg.instantiate()'` once, then `julia --project=. runtests.jl` (in `2023/aoc`) |
 | 2024 | C# | `dotnet test aoc2024.csproj` (needs [OkTools](https://github.com/scottbilas/OkTools) cloned next to this repo) |
 | 2025 | LINQPad | `dotnet test tests` |
-| 2026 | Perl (+ JS runtime) | `tools/test` (needs `perl` and `node`; see `2026/README.md`) |
+| 2026 | Perl (+ JS runtime) | `uv run tools/test.py` (needs `uv`, `perl` and `node`; see `2026/README.md`) |
 | shared | C# | `dotnet test libutils.tests` |
 
 Slow tests are skipped by default; set `AOC_SLOW=1` to include them (see below).

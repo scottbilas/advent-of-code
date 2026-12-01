@@ -9,7 +9,7 @@ visualization contract.
 
 Each pass:
 
-1. Run `tools/site` (it refreshes `web/data.js`), then `tools/webcheck`.
+1. Run `uv run tools/bake_site.py` (it refreshes `web/data.js`), then `uv run tools/webcheck.py`.
 2. Fix any page error that `webcheck` reports in `web/` first. Ignore failing
    checks caused by the runtime (`unsupported …`): those are the Runtime
    agent's job, and you skip that day for now.
@@ -24,7 +24,7 @@ Each pass:
 5. Make it look good: use the theme's CSS variables, work in light and dark
    mode and at phone width, and use no outside dependencies. It must play to the
    end within 30 seconds at full speed, even on the real input.
-6. Run `tools/site`, then `tools/webcheck N`. Look at the screenshot it saves
+6. Run `uv run tools/bake_site.py`, then `uv run tools/webcheck.py N`. Look at the screenshot it saves
    (open the PNG with Read) and judge it honestly. Iterate until it's both
    clear and good-looking.
 7. Reply with a first line that works as a commit subject (under 60

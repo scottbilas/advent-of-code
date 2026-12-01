@@ -40,7 +40,7 @@ commit (below).
    `aoc/dayN.solver.pl`. I run `check N` myself and either pass the failures
    on or keep them to myself. We repeat until both parts are correct.
 3. **Promote.** I copy my checks file into `tests/dayN.checks`, add the
-   puzzle text as `aoc/dayN.results.md` and run `tools/site`. One commit:
+   puzzle text as `aoc/dayN.results.md` and run `uv run tools/bake_site.py`. One commit:
    "2026 Day N". Until the runtime catches up, the site shows that day's
    `unsupported …` error, which is fine.
    From then on the solution is **frozen**.
@@ -180,7 +180,7 @@ prints the result.
 - One site for every day: pick a day, read the puzzle and the Perl, run it on
   the real input and see the output. Optionally try the samples and watch the
   visualization.
-- **No server:** opening `web/index.html` from disk works. `tools/site` bakes
+- **No server:** opening `web/index.html` from disk works. `uv run tools/bake_site.py` bakes
   every promoted day's solution, input, checks and puzzle text into
   `web/data.js`, and `test` fails if that file is stale. Running it is part of
   promotion.
@@ -207,11 +207,23 @@ prints the result.
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                get, check, test, site (Perl scripts where practical); tools/lib/
+  tools/                check.py, test.py, bake_site.py, webcheck.py, aoclib.py
+  ralph/                loop.py and one prompt per cloud role
   runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
   web/                  the site; web/data.js (generated), web/viz/dayN.js
 ~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
 ```
+
+## Supporting scripts
+
+- **Perl is for solutions only.** Every tool, loop and helper is Python, run
+  with `uv` as a PEP 723 script (`uv run tools/x.py`), with dependencies
+  declared inline and pinned.
+- **Cross-platform:** everything has to work on Windows, macOS and Linux. Use
+  `pathlib`, pass commands to `subprocess` as lists (no shell), don't rely on
+  shebangs or on `/dev/null`, and expect CRLF from Perl on Windows.
+- The JS in `runtime/` and `web/` is the product, not a supporting script, so
+  it stays JS.
 
 ## Git
 

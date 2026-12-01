@@ -1,4 +1,4 @@
-// Same format as tools/lib/Checks.pm. Returns [{ name, input?, p1?, p2? }].
+// Same format as tools/aoclib.py. Returns [{ name, input?, p1?, p2? }].
 // The "input" block has no inline text: the caller supplies the real input.
 function parseChecks(text) {
   const blocks = [];

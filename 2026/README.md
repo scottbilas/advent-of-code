@@ -6,19 +6,20 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 
 | Command | Who runs it | What it does |
 |---|---|---|
-| `tools/check N` | me | Runs `aoc/dayN.solver.pl` (native perl) against `~/.aoc-private/2026/dayN.checks`, or against `tests/dayN.checks` once promoted |
-| `tools/check N --js` | me | The same, using the JS runtime |
-| `tools/test [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh |
-| `tools/site` | me at promotion, or cloud | Bakes the promoted days into `web/data.js` |
+| `uv run tools/check.py N` | me | Runs `aoc/dayN.solver.pl` (native perl) against `~/.aoc-private/2026/dayN.checks`, or against `tests/dayN.checks` once promoted |
+| `uv run tools/check.py N --js` | me | The same, using the JS runtime |
+| `uv run tools/test.py [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh |
+| `uv run tools/bake_site.py` | me at promotion, or cloud | Bakes the promoted days into `web/data.js` |
+| `uv run tools/webcheck.py [N...]` | cloud | Opens the site headless from `file://`: no page errors, checks pass, viz plays to the end; saves screenshots |
+| `uv run ralph/loop.py ROLE [--max N]` | cloud | Runs `ralph/ROLE.md` (runtime, site, janitor) in fresh `claude -p` passes until `DONE`, committing each pass |
 | `node runtime/cli.js aoc/dayN.solver.pl [input]` | anyone | Runs a solution with the JS runtime |
 | open `web/index.html` | anyone | The site. No server needed. Live at https://scottbilas.github.io/advent-of-code/ once deployed from `dev` |
 
 ## Promote a day
 
 ```
-cp ~/.aoc-private/2026/dayN.checks tests/
-# also add aoc/dayN.results.md (the puzzle text)
-tools/site
+# copy ~/.aoc-private/2026/dayN.checks into tests/, and the puzzle text to aoc/dayN.results.md
+uv run tools/bake_site.py
 git add aoc/dayN.* tests/dayN.checks web/data.js && git commit -m "2026 Day N"
 ```
 
@@ -35,12 +36,12 @@ called on every scalar assignment (`"$x"`) and every whole-array assignment
 (`"@x"`, with a copy of the array). The visualizations are built on it.
 
 `runtime/t/NAME.pl` (with an optional `NAME.in`) are regression scripts.
-`tools/test` checks that the JS output matches native perl.
+`uv run tools/test.py` checks that the JS output matches native perl.
 
 ## Site
 
 `web/` is static and opens from `file://`. `web/data.js` is generated: never edit
-it, run `tools/site`. A day with `web/viz/dayN.js` gets a visualization. That
+it, run `uv run tools/bake_site.py`. A day with `web/viz/dayN.js` gets a visualization. That
 file sets `AOC_VIZ[N] = { watch: [tap names], play(el, trace, { input, speed, onPos, onLine }) }`,
 where `trace` holds `[name, value, line]` for each watched write, and `play`
 returns `{ stop(), toggle() }`.
