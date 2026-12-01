@@ -20,7 +20,8 @@ for my $b (Checks::parse($file, $day)) {
     for my $p (1, 2) {
         my $want = $b->{"p$p"};
         my $have = $got->{$p} // '-';
-        if (!defined $want)      { push @cols, sprintf "p%d %-16s", $p, $have }
+        if ($have eq '')         { push @cols, sprintf "p%d FAIL blank answer", $p; $bad++ }
+        elsif (!defined $want)   { push @cols, sprintf "p%d %-16s", $p, $have }
         elsif ($have eq $want)   { push @cols, sprintf "p%d ok %-13s", $p, $have }
         else                     { push @cols, sprintf "p%d FAIL %s != %s", $p, $have, $want; $bad++ }
     }

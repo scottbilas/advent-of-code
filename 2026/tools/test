@@ -22,6 +22,7 @@ for my $day (@days) {
         my @why;
         push @why, 'native and js output differ' if $nout ne $jout;
         for my $p (1, 2) {
+            push @why, "$_ p$p is blank" for grep { (($_ eq 'native' ? $nans : $jans)->{$p} // 'x') eq '' } qw(native js);
             my $want = $b->{"p$p"} // next;
             push @why, "native p$p " . ($nans->{$p} // '-') . " != $want" if ($nans->{$p} // '') ne $want;
             push @why, "js p$p " . ($jans->{$p} // '-') . " != $want"     if ($jans->{$p} // '') ne $want;

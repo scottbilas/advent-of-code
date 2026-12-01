@@ -108,6 +108,9 @@ prints the result.
   argument or stdin both work.
 - Output: one line per part, `1: <answer>` and `2: <answer>`. Part 2 may be
   missing while it isn't written yet. Debug output goes to stderr.
+- An answer is never blank. A sum that never got added to is undef, and
+  `"1: $sum"` prints `1: ` for it, so print `$sum + 0` (or start it at 0).
+  `check` and `test` call a blank answer out.
 - Reference: native perl 5.38 decides what's correct. The JS runtime must
   print the same stdout, byte for byte.
 
@@ -120,8 +123,27 @@ prints the result.
   `map`/`grep` blocks, statement modifiers, `//=`, `||=`, `<=>`, `x`, `..`,
   regexes. Use the short built-in form over the long one (`split //` over a
   loop, `chomp(@l = <>)` over a read loop).
+- No `my`, `our` or `local` unless scoping actually matters (recursion,
+  closures). Globals are fine; it's a 30-line script.
 - Not code golf. Keep sensible names for important things and whitespace
   where it helps. It should still read as a solution.
+- Too tame, and what we want instead:
+
+  ```perl
+  my (@a, @b);                          # no
+  while (my $line = <>) {
+      chomp $line;
+      my ($x, $y) = split /\s+/, $line;
+      push @a, $x; push @b, $y;
+  }
+  my $total = 0;
+  for my $i (0 .. $#a) { $total += $a[$i] * $b[$i] }
+  print "1: $total\n";
+
+  ($a[$.], $b[$.]) = split while <>;    # yes
+  $t += $a[$_] * $b[$_] for 1 .. $#a;
+  say "1: ", $t + 0;
+  ```
 - Strange Perl corners are welcome **when the solution calls for them**.
   Never add them just to test the runtime.
 
@@ -163,6 +185,8 @@ prints the result.
   fonts are the one allowed exception, because they fall back gracefully.
 - Each visualization is a separate per-day JS file that uses the interpreter's
   taps. Solutions stay untouched and look the same as they do natively.
+- A visualization watches the solution's own variable names, so it gets
+  written after promotion, once those names are frozen.
 - **Hosting:** GitHub Pages, at `https://scottbilas.github.io/advent-of-code/`.
   `.github/workflows/pages-2026.yml` publishes `web/` and `runtime/perl.js` on
   every push to `dev` that touches them. The site appears once a promotion is
