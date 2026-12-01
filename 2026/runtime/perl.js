@@ -361,7 +361,8 @@ function parse(src) {
       lit += c;
     }
     if (lit || !parts.length) parts.push({ type: 'str', value: lit });
-    return parts.length === 1 ? parts[0] : { type: 'interp', parts };
+    // Even "$x" alone stays an interpolation: it makes a defined string out of undef.
+    return parts.length === 1 && parts[0].type === 'str' ? parts[0] : { type: 'interp', parts };
   }
 
   return program();
@@ -487,6 +488,7 @@ class Interp {
   }
 
   setArray(name, items) {
+    items = items.slice(); // @a = @b = (...) must leave two separate arrays
     this.arrays.set(name, items);
     this.taps.write?.('@' + name, items.slice(), this.line);
   }
@@ -547,8 +549,10 @@ class Interp {
         }
         break;
       case 'assign':
-        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n);
+        // In list context a list assignment yields what it assigned to, not the right side.
+        if (n.op === '=' && this.isListTarget(n.target)) { this.listAssign(n); return this.list(n.target); }
         break;
+      case 'cond': return truthy(this.scalar(n.cond)) ? this.list(n.then) : this.list(n.else);
       case 'call':
         if (n.name === 'sort' || n.name === 'map' || n.name === 'split') return this.call(n, 'list');
         break;

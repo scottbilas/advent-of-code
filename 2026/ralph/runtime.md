@@ -34,6 +34,7 @@ red `test` means the runtime is wrong, never the test. Don't commit; the loop
 does that. Don't read anything outside the repo. Reply `DONE` (alone on the
 last line) only when the full `uv run tools/test.py` is all green.
 
-Shell commands: only `uv run …`, `perl …`, `node …`, and `git status` / `diff` /
+Shell commands: only `uv run tools/test.py`, `bake_site.py` or `webcheck.py`, `perl …`,
+`node …`, and `git status` / `diff` /
 `log` / `checkout -- <file>` are allowed; use the Read, Grep and Glob tools for
 looking at files.

@@ -24,8 +24,12 @@ OUT = aoclib.ROOT / "web" / "data.js"
 
 
 def read(path) -> str | None:
+    if not path.is_file():
+        return None
     # newline="": bytes as checked out (LF, per .gitattributes), no translation.
-    return path.read_text(encoding="utf-8", newline="") if path.is_file() else None
+    # Path.read_text only takes newline= from Python 3.13.
+    with path.open(encoding="utf-8", newline="") as f:
+        return f.read()
 
 
 def build() -> str:

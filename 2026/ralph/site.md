@@ -34,6 +34,7 @@ Each pass:
 Never edit the solutions, checks, puzzle text, runtime or tools. Don't commit;
 the loop does that. Don't read anything outside the repo.
 
-Shell commands: only `uv run …`, `perl …`, `node …`, and `git status` / `diff` /
+Shell commands: only `uv run tools/test.py`, `bake_site.py` or `webcheck.py`, `perl …`,
+`node …`, and `git status` / `diff` /
 `log` / `checkout -- <file>` are allowed; use the Read, Grep and Glob tools for
 looking at files.

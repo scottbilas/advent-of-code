@@ -11,3 +11,10 @@ $_ = "a b";
 say $x;
 $n = (($y) = split);
 say "$y $n";
+
+# More review fixes: "$x" is a defined string, array assignment copies, list context
+# reaches ?: branches, and a list assignment in list context yields its targets.
+say defined("$z") ? "yes" : "no";
+@b2 = @a2 = (1, 2); $a2[0] = 9; say @b2;
+@c2 = 1 ? (1, 2) : (3, 4); say @c2;
+@d2 = (($w) = (1, 2)); say @d2;

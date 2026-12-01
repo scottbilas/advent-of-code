@@ -23,8 +23,9 @@ PRIVATE = Path.home() / ".aoc-private" / str(YEAR)
 
 
 def checks_path(day: int) -> Path | None:
-    """Private (in progress) checks win over promoted ones."""
-    for p in (PRIVATE / f"day{day}.checks", ROOT / "tests" / f"day{day}.checks"):
+    """Promoted checks win: once a day is frozen, tests/ is the truth, whatever
+    happens to the private copy."""
+    for p in (ROOT / "tests" / f"day{day}.checks", PRIVATE / f"day{day}.checks"):
         if p.is_file():
             return p
     return None

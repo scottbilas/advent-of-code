@@ -53,6 +53,11 @@ def main() -> int:
         page.goto(url)
         days = [int(d) for d in args["<day>"]] or page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
         bad = 0
+        if errors:  # the page itself is broken, whatever the days do
+            print("FAIL page load")
+            for e in errors:
+                print(f"     page error: {e}")
+            bad += 1
         for day in days:
             errors.clear()
             page.goto(f"{url}#day{day}")

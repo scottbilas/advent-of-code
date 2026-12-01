@@ -65,7 +65,9 @@ def main() -> int:
 
     # Passes run unattended, so pre-approve only what the roles need, for both shells
     # (Bash, and PowerShell on Windows), and keep them away from the AoC login.
-    commands = ["uv run *", "perl *", "node *", "git status*", "git diff*", "git log*", "git checkout -- *"]
+    # uv only for the gate tools: login.py and get.py hold the AoC login and talk to the site.
+    tools = ["test.py", "bake_site.py", "webcheck.py"]
+    commands = [f"uv run tools/{t}*" for t in tools] + ["perl *", "node *", "git status*", "git diff*", "git log*", "git checkout -- *"]
     allowed = ["Read", "Edit", "Write", "Glob", "Grep"] + [f"{shell}({c})" for shell in ("Bash", "PowerShell") for c in commands]
     denied = ["WebFetch", "WebSearch"] + [f"{t}({p})" for t in ("Read", "Edit") for p in ("~/.aoc-private/**", "~/.adventofcode.session")]
 

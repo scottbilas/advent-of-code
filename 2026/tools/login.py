@@ -127,7 +127,11 @@ def main() -> int:
         sys.exit(f"--timeout wants minutes, not {args['--timeout']!r}")
     print(f"Log in to adventofcode.com in the browser window (waiting up to {timeout / 60:g} minutes).")
     session = capture(timeout=timeout)
-    COOKIE.write_text(session + "\n", encoding="utf-8", newline="\n")
+    # Owner-only from the moment it exists: it's a login credential.
+    fd = os.open(COOKIE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.chmod(COOKIE, 0o600)  # an existing file keeps its old mode through O_CREAT
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        f.write(session + "\n")
     print(f"Saved the session cookie to {COOKIE}. Your login stays in {PROFILE}; delete that folder to log out.")
     return 0
 
