@@ -1,5 +1,5 @@
 // Small Perl highlighter for display only. Returns HTML.
-const escHtml = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const escHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 const RULES = [
   ['com', /#.*/y],

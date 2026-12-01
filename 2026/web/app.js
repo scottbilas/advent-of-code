@@ -42,10 +42,9 @@ function loadViz(day) {
 // site keeps working offline. Drops the trailing "you're done" boilerplate.
 function renderPuzzle(md) {
   md = md.replace(/\n(?:At this point, you should|Both parts of this puzzle are complete)[\s\S]*$/, '\n');
-  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const inline = s => {
     const codes = []; // set code spans aside so *em* can't reach into them
-    return esc(s)
+    return escHtml(s)
     .replace(/\\([-*_`\\[\]])/g, (_, c) => `&#${c.charCodeAt(0)};`)
     .replace(/`([^`]+)`/g, (_, c) => `\0${codes.push(c) - 1}\0`)
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -59,7 +58,7 @@ function renderPuzzle(md) {
     if (/^```/.test(l)) {
       const code = [];
       while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]);
-      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      out.push(`<pre><code>${escHtml(code.join('\n'))}</code></pre>`);
     } else if (/^\\?--- .* ---$/.test(l)) {
       out.push(`<h2>${inline(l.replace(/\\?---/g, '').trim())}</h2>`);
       if (/^-{3,}\s*$/.test(lines[i + 1] ?? '')) i++;
