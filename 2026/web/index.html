@@ -31,8 +31,12 @@
     <section id="day" hidden>
       <div class="day-head">
         <h2 id="day-title"></h2>
-        <p id="day-note" class="muted"></p>
       </div>
+
+      <details class="panel puzzle" id="puzzle">
+        <summary>The puzzle</summary>
+        <div id="puzzle-text" class="puzzle-text"></div>
+      </details>
 
       <div class="grid">
         <article class="panel code-panel">
@@ -73,6 +77,10 @@
   </main>
 </div>
 
-<script type="module" src="app.js"></script>
+<script src="../runtime/perl.js"></script>
+<script src="data.js"></script>
+<script src="checks.js"></script>
+<script src="highlight.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

@@ -83,7 +83,17 @@ h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
 
 main { padding: 22px 24px 40px; min-width: 0; }
 .day-head h2 { margin: 0; font-size: 22px; }
-.day-head p { margin: 4px 0 18px; }
+.day-head { margin-bottom: 14px; }
+.puzzle { margin-bottom: 16px; }
+.puzzle summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; }
+.puzzle[open] summary { border-bottom: 1px solid var(--line); }
+.puzzle-text { padding: 4px 18px 10px; max-width: 78ch; font-size: 14.5px; }
+.puzzle-text h2 { font-size: 17px; color: var(--accent); }
+.puzzle-text em { color: var(--text); font-style: normal; font-weight: 700; text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent); }
+.puzzle-text code { background: var(--bg-2); padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+.puzzle-text pre { background: var(--bg-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+.puzzle-text pre code { background: none; padding: 0; }
+.puzzle-text a { color: var(--accent-2); }
 
 .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
@@ -122,6 +132,7 @@ main { padding: 22px 24px 40px; min-width: 0; }
 .viz-controls { display: flex; align-items: center; gap: 12px; font-weight: 400; }
 .viz-controls input { vertical-align: middle; width: 140px; accent-color: var(--accent); }
 .viz { padding: 16px; display: flex; justify-content: center; }
+.viz canvas { display: block; width: 100%; max-width: 760px; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }

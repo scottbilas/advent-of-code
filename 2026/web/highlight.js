@@ -1,5 +1,5 @@
 // Small Perl highlighter for display only. Returns HTML.
-const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const escHtml = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 const RULES = [
   ['com', /#.*/y],
@@ -11,20 +11,20 @@ const RULES = [
   ['fn', /\b(?:say|print|int|abs|defined|map|grep|sort|split|join|keys|values|push|pop|shift|length|substr|sprintf|reverse)\b/y],
 ];
 
-export function highlight(src) {
+function highlightPerl(src) {
   let out = '', i = 0, plain = '';
   outer: while (i < src.length) {
     for (const [cls, re] of RULES) {
       re.lastIndex = i;
       const m = re.exec(src);
       if (m && m.index === i && m[0]) {
-        out += esc(plain); plain = '';
-        out += `<span class="t-${cls}">${esc(m[0])}</span>`;
+        out += escHtml(plain); plain = '';
+        out += `<span class="t-${cls}">${escHtml(m[0])}</span>`;
         i += m[0].length;
         continue outer;
       }
     }
     plain += src[i++];
   }
-  return out + esc(plain);
+  return out + escHtml(plain);
 }

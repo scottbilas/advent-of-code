@@ -1,14 +1,11 @@
-import { run } from '../runtime/perl.js';
-import { parseChecks } from './checks.js';
-import { highlight } from './highlight.js';
+// The site. Plain script, no server needed: everything comes from data.js
+// (baked by tools/site) and runs through runtime/perl.js.
+(function () {
+'use strict';
 
 const $ = s => document.querySelector(s);
-const root = new URL('../', import.meta.url);         // 2026/
-const fetchText = async path => {
-  const r = await fetch(new URL(path, root));
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
-  return r.text();
-};
+const days = window.AOC_DATA ?? [];
+window.AOC_VIZ = window.AOC_VIZ ?? {};
 
 // ---- theme --------------------------------------------------------------
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -16,22 +13,65 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 const applyTheme = t => t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme');
 applyTheme(store.get('theme'));
 $('#theme').onclick = () => {
-  const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
-  const t = dark ? 'light' : 'dark';
+  const t = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark';
   applyTheme(t); store.set('theme', t);
 };
 
 // ---- state --------------------------------------------------------------
-let days = [];
-let cur = null;      // { meta, source, blocks, input, viz }
+let cur = null;      // { meta, blocks, viz }
 let picked = 'input';
 let player = null;
 
 const parseAnswers = out => Object.fromEntries([...out.matchAll(/^([12]):\s*(.*?)\s*$/gm)].map(m => [m[1], m[2]]));
 const fmtMs = ms => ms < 1000 ? `${ms.toFixed(ms < 10 ? 1 : 0)}ms` : `${(ms / 1000).toFixed(2)}s`;
 
-async function init() {
-  days = await (await fetch(new URL('days.json', import.meta.url))).json();
+// Viz scripts register themselves in AOC_VIZ; a <script> tag works from file://.
+function loadViz(day) {
+  if (AOC_VIZ[day]) return Promise.resolve(AOC_VIZ[day]);
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = `viz/day${day}.js`;
+    s.onload = () => ok(AOC_VIZ[day]);
+    s.onerror = () => fail(new Error(`viz/day${day}.js failed to load`));
+    document.head.append(s);
+  });
+}
+
+// Puzzle text, as saved by aoc-cli. Its markdown is simple (setext headings,
+// fenced code, "* " lists, `code`, *em*, links), so a tiny renderer does and the
+// site keeps working offline. Drops the trailing "you're done" boilerplate.
+function renderPuzzle(md) {
+  md = md.replace(/\n(?:At this point, you should|Both parts of this puzzle are complete)[\s\S]*$/, '\n');
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const inline = s => esc(s)
+    .replace(/\\([-*_`\\[\]])/g, (_, c) => `&#${c.charCodeAt(0)};`)
+    .replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`)
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
+      `<a href="${u.startsWith('/') ? 'https://adventofcode.com' + u : u}" target="_blank" rel="noopener">${t}</a>`);
+  const out = [], lines = md.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^```/.test(l)) {
+      const code = [];
+      while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]);
+      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+    } else if (/^\\?--- .* ---$/.test(l)) {
+      out.push(`<h2>${inline(l.replace(/\\?---/g, '').trim())}</h2>`);
+      if (/^-{3,}\s*$/.test(lines[i + 1] ?? '')) i++;
+    } else if (/^\* /.test(l)) {
+      const items = [];
+      for (; i < lines.length && /^\* /.test(lines[i]); i++) items.push(`<li>${inline(lines[i].slice(2))}</li>`);
+      i--;
+      out.push(`<ul>${items.join('')}</ul>`);
+    } else if (l.trim()) {
+      out.push(`<p>${inline(l)}</p>`);
+    }
+  }
+  return out.join('\n');
+}
+
+function init() {
   const nav = $('#days');
   for (const d of days) {
     const b = document.createElement('button');
@@ -42,6 +82,7 @@ async function init() {
     b.onclick = () => { location.hash = `day${d.day}`; };
     nav.append(b);
   }
+  if (!days.length) $('#intro').textContent = 'No days yet.';
   addEventListener('hashchange', route);
   route();
 }
@@ -58,27 +99,25 @@ async function show(meta) {
   $('#intro').hidden = true;
   $('#day').hidden = false;
   $('#day-title').textContent = `Day ${meta.day}: ${meta.title}`;
-  $('#day-note').textContent = meta.note ?? '';
+  document.title = `AoC 2026 · Day ${meta.day}`;
 
-  const n = meta.day;
-  const [source, checks, input, viz] = await Promise.all([
-    fetchText(`aoc/day${n}.solver.pl`),
-    fetchText(`tests/day${n}.checks`).catch(() => ''),
-    fetchText(`aoc/day${n}.input.txt`),
-    meta.viz ? import(`./viz/day${n}.js`).then(m => m.default) : null,
-  ]);
-  const blocks = parseChecks(checks);
+  $('#puzzle').hidden = !meta.puzzle;
+  $('#puzzle').open = false;
+  $('#puzzle-text').innerHTML = meta.puzzle ? renderPuzzle(meta.puzzle) : '';
+
+  const blocks = parseChecks(meta.checks ?? '');
   if (!blocks.some(b => b.name === 'input')) blocks.push({ name: 'input' });
-  for (const b of blocks) if (b.name === 'input') b.input = input;
-  cur = { meta, source, blocks, viz };
+  for (const b of blocks) if (b.name === 'input') b.input = meta.input;
+  cur = { meta, blocks, viz: null };
   picked = 'input';
 
-  $('#code-name').textContent = `aoc/day${n}.solver.pl`;
-  $('#code-stats').textContent = `${source.trimEnd().split('\n').length} lines · ${source.length} bytes`;
-  $('#code').innerHTML = highlight(source.replace(/\n$/, '')).split('\n').map(l => `<span class="ln">${l || ' '}</span>`).join('');
+  const src = meta.source;
+  $('#code-name').textContent = `aoc/day${meta.day}.solver.pl`;
+  $('#code-stats').textContent = `${src.trimEnd().split('\n').length} lines · ${src.length} bytes`;
+  $('#code').innerHTML = highlightPerl(src.replace(/\n$/, '')).split('\n').map(l => `<span class="ln">${l || ' '}</span>`).join('');
 
   const chips = $('#blocks');
-  chips.innerHTML = '';
+  chips.replaceChildren();
   for (const b of blocks) {
     const c = document.createElement('button');
     c.className = 'chip'; c.setAttribute('role', 'radio');
@@ -87,10 +126,15 @@ async function show(meta) {
     chips.append(c);
   }
   markChips();
-  $('#viz-panel').hidden = !viz;
-  $('#results tbody').innerHTML = '';
+  $('#results tbody').replaceChildren();
   $('#output').textContent = '';
-  runOne();
+
+  $('#viz-panel').hidden = !meta.viz;
+  if (meta.viz) {
+    try { cur.viz = await loadViz(meta.day); }
+    catch (e) { $('#viz-panel').hidden = true; console.error(e); }
+  }
+  if (cur.meta === meta) runOne();
 }
 
 function markChips() {
@@ -104,7 +148,7 @@ function execute(block, record) {
   const taps = watch ? { write: (name, v, line) => { if (watch.has(name)) trace.push([name, v, line]); } } : {};
   const t = performance.now();
   try {
-    const out = run(cur.source, { input: block.input, taps });
+    const out = Perl.run(cur.meta.source, { input: block.input, taps });
     return { out, ms: performance.now() - t, trace };
   } catch (e) {
     return { err: e.message, ms: performance.now() - t, trace };
@@ -113,14 +157,17 @@ function execute(block, record) {
 
 function row(block, res) {
   const got = res.err ? {} : parseAnswers(res.out);
-  const cell = p => {
-    const want = block[`p${p}`], have = got[p];
-    if (have === undefined) return `<td class="muted">${want !== undefined ? `– <span class="bad">(want ${want})</span>` : '–'}</td>`;
-    if (want === undefined) return `<td>${have}</td>`;
-    return have === want ? `<td class="ok">✓ ${have}</td>` : `<td class="bad">✗ ${have} ≠ ${want}</td>`;
-  };
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td>${block.name}</td>${cell(1)}${cell(2)}<td class="r muted">${fmtMs(res.ms)}</td>`;
+  const td = (text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.append(c); };
+  td(block.name);
+  for (const p of [1, 2]) {
+    const want = block[`p${p}`], have = got[p];
+    if (have === undefined) td(want !== undefined ? `– (want ${want})` : '–', want !== undefined ? 'bad' : 'muted');
+    else if (want === undefined) td(have);
+    else if (have === want) td(`✓ ${have}`, 'ok');
+    else td(`✗ ${have} ≠ ${want}`, 'bad');
+  }
+  td(fmtMs(res.ms), 'r muted');
   return tr;
 }
 
@@ -132,7 +179,7 @@ function runOne() {
   out.classList.toggle('err', !!res.err);
   out.textContent = res.err ? `runtime error: ${res.err}` : res.out;
   $('#rt-note').textContent = 'js runtime';
-  if (cur.viz && !res.err) startViz(res.trace);
+  if (cur.viz && !res.err) startViz(res.trace, block);
 }
 
 $('#run').onclick = () => runOne();
@@ -146,11 +193,12 @@ $('#run-all').onclick = () => {
 // ---- viz ------------------------------------------------------------------
 const speed = () => Math.round(10 ** ($('#viz-speed').value / 100 * 3.3));   // steps/sec, 1..2000
 
-function startViz(trace) {
+function startViz(trace, block) {
   player?.stop();
   const el = $('#viz');
-  el.innerHTML = '';
+  el.replaceChildren();
   player = cur.viz.play(el, trace, {
+    input: block.input,
     speed,
     onPos: (i, n) => { $('#viz-pos').textContent = `${i} / ${n}`; },
     onLine: line => {
@@ -159,10 +207,8 @@ function startViz(trace) {
     },
   });
   $('#viz-play').textContent = 'Pause';
-  $('#viz-play').onclick = () => {
-    const playing = player.toggle();
-    $('#viz-play').textContent = playing ? 'Pause' : 'Play';
-  };
+  $('#viz-play').onclick = () => { $('#viz-play').textContent = player.toggle() ? 'Pause' : 'Play'; };
 }
 
-init().catch(e => { $('#intro').textContent = `Failed to load: ${e.message}`; });
+init();
+})();

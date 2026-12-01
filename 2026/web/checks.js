@@ -1,6 +1,6 @@
 // Same format as tools/lib/Checks.pm. Returns [{ name, input?, p1?, p2? }].
 // The "input" block has no inline text: the caller supplies the real input.
-export function parseChecks(text) {
+function parseChecks(text) {
   const blocks = [];
   let cur = null;
   for (const line of text.split('\n')) {
