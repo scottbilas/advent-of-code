@@ -39,8 +39,10 @@ commit (below).
 2. **Solve** (local). I describe the approach and the Solver writes
    `aoc/dayN.solver.pl`. I run `check N` myself and either pass the failures
    on or keep them to myself. We repeat until both parts are correct.
-3. **Promote.** I copy my checks file into `tests/dayN.checks` and add the
-   puzzle text as `aoc/dayN.results.md`. One commit: "2026 Day N".
+3. **Promote.** I copy my checks file into `tests/dayN.checks`, add the
+   puzzle text as `aoc/dayN.results.md` and run `tools/site`. One commit:
+   "2026 Day N". Until the runtime catches up, the site shows that day's
+   `unsupported …` error, which is fine.
    From then on the solution is **frozen**.
 4. **Runtime** (cloud). The Ralph loop runs `test` and keeps fixing the
    interpreter until day N, and every earlier day, pass.
@@ -125,8 +127,10 @@ prints the result.
 
 ## Runtime (Perl in JS)
 
-- Plain modern JavaScript (ES modules) with no build step. The same files run
-  in Node for tests and in the browser for the site.
+- Plain JavaScript in one file, `runtime/perl.js`, with no build step. It
+  loads as an ordinary `<script>` in the browser (so the site works from
+  `file://`) and with `require()` in Node. It gets split into more files only
+  if the Janitor decides it has to.
 - To start: the simplest thing that works, a tree-walking interpreter
   (lexer → parser → AST → evaluator). Speed doesn't matter yet. When it
   does, profile first.
@@ -135,6 +139,11 @@ prints the result.
 - Accuracy is measured, not assumed. The test is: for every promoted day,
   native `perl` output = runtime output = answers in `tests/dayN.checks`, on
   every block that has answers.
+- **Regression scripts:** `runtime/t/*.pl` (with an optional `NAME.in` as
+  input) are checked by `test` against native `perl`, with no answers needed.
+  When a day stops being a test (day 0, for example), its solution moves there,
+  so the features it used stay covered. Add one whenever a fix needs pinning
+  down.
 - Expected sore spots, handled when they come up: 64-bit integers (JS numbers
   only have 53 exact bits), numeric vs string context, `sort` semantics,
   `sprintf`, the regex dialect, `local`.
@@ -143,9 +152,15 @@ prints the result.
 
 ## Site
 
-- One site for every day: pick a day, read the Perl, run it on the real input
-  (from the repo) and see the output. Optionally try the samples and watch the
+- One site for every day: pick a day, read the puzzle and the Perl, run it on
+  the real input and see the output. Optionally try the samples and watch the
   visualization.
+- **No server:** opening `web/index.html` from disk works. `tools/site` bakes
+  every promoted day's solution, input, checks and puzzle text into
+  `web/data.js`, and `test` fails if that file is stale. Running it is part of
+  promotion.
+- **No outside dependencies** (no CDNs, no npm). It has to work offline. Web
+  fonts are the one allowed exception, because they fall back gracefully.
 - Each visualization is a separate per-day JS file that uses the interpreter's
   taps. Solutions stay untouched and look the same as they do natively.
 - Hosting can be decided later (GitHub Pages is the obvious choice).
@@ -161,9 +176,9 @@ prints the result.
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                get, check, test (Perl scripts where practical); tools/lib/
-  runtime/              the JS interpreter (perl.js is the entry point)
-  web/                  the site; web/days.json, web/viz/dayN.js
+  tools/                get, check, test, site (Perl scripts where practical); tools/lib/
+  runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
+  web/                  the site; web/data.js (generated), web/viz/dayN.js
 ~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
 ```
 
