@@ -8,8 +8,9 @@ Writes <year>/results.json, one entry per day of the event:
 
     {"day": 1, "lang": "py", "ms": 12, "parts": ["correct", "correct"]}
 
-- parts: per puzzle part: correct, fail (wrong answer, crash, or not run) or missing (not solved).
-  Events have 25 days through 2024 and 12 from 2025; the last has one part.
+- parts: per puzzle part: correct, false (wrong answer), fail (crash, not run, or a wrong answer where
+  that can't be told apart without parsing error text: go, c#-lp) or missing (not solved). Events
+  have 25 days through 2024 and 12 from 2025; the last has one part.
 - lang: py, py-nb (Jupyter), c#, c#-lp (LINQPad), go, ts, jl.
 - ms: wall time of the day's run, including the runtime's startup; for go and c#, the test durations.
   null if nothing came out correct.
@@ -95,7 +96,8 @@ def python_days(year):
         expected = answers(folder / f'day{day}.results.txt')
         result, ms = run([sys.executable, solver.name], folder)
         output = set(lines(result.stdout))
-        parts = ['missing' if i >= len(expected) else 'correct' if expected[i] in output else 'fail'
+        wrong = 'false' if result.returncode == 0 else 'fail'
+        parts = ['missing' if i >= len(expected) else 'correct' if expected[i] in output else wrong
                  for i in range(part_count(year, day))]
         yield entry(year, day, 'py', ms, parts, unrecorded(year, day, len(expected), parts))
 
@@ -151,6 +153,8 @@ def notebook_days(year):
                     notes.append(f'part {part} has no check{part}() call')
             elif (error is None or check < error) and cells[check].get('execution_count') is not None:
                 parts.append('correct')
+            elif check == error and any(o.get('ename') == 'AssertionError' for o in cells[check].outputs):
+                parts.append('false')
             else:
                 parts.append('fail')
         notes.append(unrecorded(year, day, len(expected), parts))
@@ -177,7 +181,7 @@ def check_line_days(year, lang, solver_path, command, cwd):
             names = [f'Day {day}.{part} Problem'] + ([f'Day {day} Problem'] if part == 1 else [])
             found = next((checks[n] for n in names if n in checks), None)
             if found is not None:
-                parts.append('correct' if found else 'fail')
+                parts.append('correct' if found else 'false')
             else:
                 parts.append('fail' if result.returncode != 0 and part <= len(expected) else 'missing')
         yield entry(year, day, lang, ms, parts, unrecorded(year, day, len(expected), parts))
@@ -241,8 +245,13 @@ def csharp_days(year, project):
             continue
         h, mnt, s = r.get('duration', '0:0:0').split(':')
         d[1][0] += (int(h) * 3600 + int(mnt) * 60 + float(s)) * 1000
+        # NUnit records an unexpected exception as 'Type : message'; its own asserts have no prefix
+        message = r.findtext('.//t:Message', default='', namespaces=ns)
+        thrown = re.match(r'([A-Za-z_]\w*\.)+\w+ : ', message)
+        status = ('correct' if outcome == 'Passed' else
+                  'false' if outcome == 'Failed' and (not thrown or thrown[0].startswith('Shouldly.ShouldAssertException')) else 'fail')
         for p in covers:
-            d[0].setdefault(p, []).append('correct' if outcome == 'Passed' else 'fail')
+            d[0].setdefault(p, []).append(status)
     for day, (parts, ms, not_run) in sorted(days.items()):
         # a part's status is the worst of the tests that ran for it; one whose tests were all
         # ignored counts as not run
@@ -250,7 +259,7 @@ def csharp_days(year, project):
         for p in range(1, part_count(year, day) + 1):
             ss = parts.get(p)
             if ss:
-                statuses.append('fail' if 'fail' in ss else 'correct')
+                statuses.append('fail' if 'fail' in ss else 'false' if 'false' in ss else 'correct')
             elif p in not_run:
                 statuses.append('fail')
                 notes += [n for n in not_run[p] if n not in notes]
@@ -386,7 +395,7 @@ def update(year):
     save(year, by_day)
 
 
-GLYPHS = {'correct': '★', 'fail': '✗', 'missing': '·'}
+GLYPHS = {'correct': '★', 'false': '✗', 'fail': '‼', 'missing': '·'}
 BEGIN, END = '<!-- results:begin -->', '<!-- results:end -->'
 
 
@@ -428,7 +437,8 @@ def readme():
     rows.append('| ★ | ' + ' | '.join(totals) + ' |')
 
     key = ' · '.join(f'`{GLYPHS[k]}` {label}' for k, label in (
-        ('correct', 'correct'), ('fail', 'wrong answer, crash, or not run'), ('missing', 'not solved')))
+        ('correct', 'correct'), ('false', 'wrong answer'),
+        ('fail', 'crash or not run (or a wrong answer in Go and LINQPad)'), ('missing', 'not solved')))
     out = [BEGIN, '', '## Results', '', *rows, '',
            f'- **Key:** {key}. One mark per puzzle part.',
            "- **Language:** each year's main one is under the year (`c#-lp` = C# in LINQPad, `py-nb` = Jupyter); "

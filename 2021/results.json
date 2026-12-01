@@ -18,7 +18,7 @@
   {"day": 17, "lang": "py-nb", "ms": 1524, "parts": ["correct", "correct"]},
   {"day": 18, "lang": "py-nb", "ms": 2298, "parts": ["correct", "correct"]},
   {"day": 19, "lang": "py-nb", "ms": null, "parts": ["fail", "fail"]},
-  {"day": 20, "lang": "py-nb", "ms": null, "parts": ["missing", "fail"], "note": "part 1 has no check1() call"},
+  {"day": 20, "lang": "py-nb", "ms": null, "parts": ["missing", "false"], "note": "part 1 has no check1() call"},
   {"day": 21, "lang": "py-nb", "ms": 1156, "parts": ["correct", "correct"]},
   {"day": 22, "lang": "py-nb", "ms": 2912, "parts": ["correct", "correct"]},
   {"day": 23, "lang": "py-nb", "ms": null, "parts": ["missing", "missing"], "note": "in progress"},

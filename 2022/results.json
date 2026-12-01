@@ -8,7 +8,7 @@
   {"day": 7, "lang": "ts", "ms": 1412, "parts": ["correct", "correct"]},
   {"day": 8, "lang": "ts", "ms": 1422, "parts": ["correct", "correct"]},
   {"day": 9, "lang": "ts", "ms": 1453, "parts": ["correct", "correct"]},
-  {"day": 10, "lang": "ts", "ms": 1421, "parts": ["correct", "fail"]},
+  {"day": 10, "lang": "ts", "ms": 1421, "parts": ["correct", "false"]},
   {"day": 11, "lang": "ts", "ms": 1653, "parts": ["correct", "correct"]},
   {"day": 12, "lang": "ts", "ms": 1449, "parts": ["correct", "correct"]},
   {"day": 13, "lang": "ts", "ms": 1626, "parts": ["correct", "correct"]},
