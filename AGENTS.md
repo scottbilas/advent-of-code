@@ -23,4 +23,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
   5. When the user says to merge: check that everything is done, all review threads are resolved and
      nothing in the chat is a lingering todo or a decision/action for the user. Then merge, confirm it
      went through, say the session is ready to archive, and prefix the session title with "done: ".
+
+  The user often just says "go". If it's unclear which step that means, don't guess: list the
+  candidate next steps, each with the exact phrase to say.
 - Don't commit files that running solvers regenerates (e.g. 2018's images) or timing-only churn.
