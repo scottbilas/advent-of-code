@@ -155,7 +155,7 @@ const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '|
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
 const NAMED_UNARY = new Set(['int', 'abs', 'defined']);
-const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'split']);
+const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'split', 'chomp']);
 
 function parse(src) {
   const toks = lex(src);
@@ -508,6 +508,11 @@ class Interp {
       case 'var':
         if (n.sigil === '@') return this.array(n.name).slice();
         break;
+      case 'readline': { // <> in list context reads the rest of the input
+        const rest = this.lines.slice(this.lineNo);
+        this.lineNo = this.lines.length;
+        return rest;
+      }
       case 'match': {
         const m = this.match(n);
         if (!m) return [];
@@ -647,6 +652,21 @@ class Interp {
         const f = str(this.getScalar('_')).replace(/^\s+/, '').split(/\s+/);
         while (f.length && f[f.length - 1] === '') f.pop();
         return ctx === 'list' ? f : f.length;
+      }
+      case 'chomp': {
+        // chomp(@a = ...) assigns first, then chomps the array it assigned to.
+        let t = n.args[0];
+        if (t?.type === 'assign') { this.scalar(t); t = t.target; }
+        if (!t || t.type !== 'var' || t.sigil !== '@') throw new PerlError('unsupported chomp target', n.line);
+        let removed = 0;
+        const out = this.array(t.name).map(s => {
+          const x = str(s);
+          if (!x.endsWith('\n')) return s;
+          removed++;
+          return x.slice(0, -1);
+        });
+        this.setArray(t.name, out);
+        return removed;
       }
       case 'sort': {
         if (ctx !== 'list') throw new PerlError('unsupported sort in scalar context', n.line);
