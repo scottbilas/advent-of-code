@@ -155,7 +155,7 @@ const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '|
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
 const NAMED_UNARY = new Set(['int', 'abs', 'defined']);
-const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'split', 'chomp']);
+const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'split', 'chomp']);
 
 function parse(src) {
   const toks = lex(src);
@@ -283,10 +283,18 @@ function parse(src) {
         return { type: 'readline', line: t.line };
       case 'op':
         if (t.value === '(') {
-          if (isOp(')')) { next(); return { type: 'list', items: [] }; }
-          const e = expr(0);
-          expect(')');
-          return e.type === 'list' ? e : { type: 'paren', e };
+          let e;
+          if (isOp(')')) { next(); e = { type: 'list', items: [] }; }
+          else {
+            const inner = expr(0);
+            expect(')');
+            e = inner.type === 'list' ? inner : { type: 'paren', e: inner };
+          }
+          if (!isOp('[')) return e;
+          next();
+          const index = expr(0);
+          expect(']');
+          return { type: 'lslice', list: e, index, line: t.line };
         }
         if (t.value === '-' || t.value === '!' || t.value === '+')
           return { type: 'unop', op: t.value, e: expr(UNARY_BP), line: t.line };
@@ -308,7 +316,7 @@ function parse(src) {
     if (LIST_OPS.has(name)) {
       const parens = isOp('(') && next();
       let cmp = null;
-      if (name === 'sort' && isOp('{')) cmp = block();
+      if ((name === 'sort' || name === 'map') && isOp('{')) cmp = block();
       let args = [];
       if (parens) { if (!isOp(')')) args = asList(expr(0)).items; expect(')'); }
       else if (!endOfList()) args = asList(expr(LIST_OP_BP)).items;
@@ -432,6 +440,16 @@ class Interp {
     return v;
   }
 
+  // Same, in list context (map blocks).
+  blockList(b) {
+    let v = [];
+    for (const s of b.body) {
+      if (s.type === 'expr') v = this.list(s.expr);
+      else { this.statement(s); v = []; }
+    }
+    return v;
+  }
+
   statement(s) {
     this.line = s.line;
     switch (s.type) {
@@ -530,8 +548,17 @@ class Interp {
         if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n);
         break;
       case 'call':
-        if (n.name === 'sort' || n.name === 'split') return this.call(n, 'list');
+        if (n.name === 'sort' || n.name === 'map' || n.name === 'split') return this.call(n, 'list');
         break;
+      case 'lslice': {
+        const items = this.list(n.list);
+        if (!items.length) return [];
+        return this.list(n.index).map(i => {
+          i = Math.trunc(num(i));
+          if (i < 0) i += items.length;
+          return items[i];
+        });
+      }
     }
     return [this.scalar(n)];
   }
@@ -579,6 +606,7 @@ class Interp {
         if (n.op === '..') break; // flip-flop
         return this.binop(n.op, this.scalar(n.l), this.scalar(n.r), n);
       case 'call': return this.call(n, 'scalar');
+      case 'lslice': { const r = this.list(n); return r[r.length - 1]; }
     }
     throw new PerlError(`unsupported ${n.type}${n.op ? ` "${n.op}"` : ''}${n.sigil ? ` ${n.sigil}` : ''} in scalar context`, n.line ?? this.line);
   }
@@ -676,6 +704,15 @@ class Interp {
         items.sort((x, y) => { this.scalars.set('a', x); this.scalars.set('b', y); return num(this.blockValue(n.cmp)); });
         this.scalars.set('a', sa); this.scalars.set('b', sb);
         return items;
+      }
+      case 'map': {
+        if (!n.cmp) throw new PerlError('unsupported map without a block', n.line);
+        const items = n.args.flatMap(a => this.list(a));
+        const saved = this.scalars.get('_');
+        const out = [];
+        for (const v of items) { this.setScalar('_', v); out.push(...this.blockList(n.cmp)); }
+        this.scalars.set('_', saved);
+        return ctx === 'list' ? out : out.length;
       }
     }
     throw new PerlError(`unsupported function "${n.name}"`, n.line);
