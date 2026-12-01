@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Runs every year's solvers and records how each puzzle part did, then rebuilds the README grid.
+"""Runs every year's solvers and records how each puzzle part did, then redraws the results grid in README.md.
 
-    python update_results.py [YEAR ...]   # default: every year; then rebuilds README.md
-    python update_results.py --readme     # just rebuild README.md from the results files
+    python update_results.py [YEAR ...]   # default: every year; then redraws the grid
+    python update_results.py --readme     # just redraw the grid from the results files
 
 Writes <year>/results.json, one entry per day of the event:
 
@@ -20,8 +20,10 @@ Slow days run only with AOC_SLOW=1, and a year whose toolchain isn't available (
 Windows only) is skipped; either way, the previous results are kept.
 """
 
+import html
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -402,22 +404,124 @@ def update(year):
     save(year, by_day)
 
 
-GLYPHS = {'correct': '★', 'false': '✗', 'fail': '‼', 'missing': '·'}
 BEGIN, END = '<!-- results:begin -->', '<!-- results:end -->'
+TIME_STEPS = [(10, '<10ms'), (100, '<100ms'), (1000, '<1s'), (10_000, '<10s'), (60_000, '<1m'), (float('inf'), '≥1m')]
+TIME_FILLS = ['#2c8c99', '#46a37a', '#9cc356', '#f1c84b', '#ef8c3a', '#d4473e']
+BAD = '#cf222e'
+ALL_PART1 = '#2da44e'
+STAR = '#e3b341'
+# no background: each theme's text and outline colours suit GitHub's page colour for it
+THEMES = {'light': {'text': '#1f2328', 'muted': '#656d76', 'empty': '#848d97'},
+          'dark': {'text': '#e6edf3', 'muted': '#8d96a0', 'empty': '#656d76'}}
+FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
-def format_ms(ms):
-    if ms is None:
-        return None
-    if ms < 10:
-        return '<10ms'  # go rounds test durations to 10ms
-    if ms < 1000:
-        return f'{ms}ms'
-    if ms < 10_000:
-        return f'{ms / 1000:.1f}s'
-    if ms < 60_000:
-        return f'{ms // 1000}s'
-    return f'{ms / 60_000:.1f}m'
+def time_fill(ms):
+    return next(c for (limit, _), c in zip(TIME_STEPS, TIME_FILLS) if ms < limit)
+
+
+def svg_text(x, y, s, fill, size=10, **attrs):
+    extra = ''.join(f' {k.replace("_", "-")}="{v}"' for k, v in attrs.items())
+    return f'<text x="{x}" y="{y}" fill="{fill}" font-size="{size}"{extra}>{s}</text>'
+
+
+def bad_mark(kind, x, y, w, h):
+    """A wrong answer (×) or a crash (!) in white, centred on a red box."""
+    cx, cy = x + w / 2, y + h / 2
+    if kind == 'false':
+        return (f'<path d="M{cx - 2.5:g},{cy - 2.5:g}l5,5m0,-5l-5,5" stroke="#fff" stroke-width="1.4" '
+                'stroke-linecap="round"/>')
+    return (f'<path d="M{cx:g},{cy - 4:g}v5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
+            f'<circle cx="{cx:g}" cy="{cy + 3.8:g}" r="1" fill="#fff"/>')
+
+
+def part_box(kind, x, y, w, h, ms, t):
+    if kind == 'correct':
+        return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="2" fill="{time_fill(ms)}"/>'
+    if kind == 'missing':
+        return (f'<rect x="{x + .5:g}" y="{y + .5:g}" width="{w - 1:g}" height="{h - 1:g}" rx="2" fill="none" '
+                f'stroke="{t["empty"]}" stroke-dasharray="3 2"/>')
+    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="2" fill="{BAD}"/>' + bad_mark(kind, x, y, w, h)
+
+
+def lang_marker(x, y, w, h, lang, t):
+    """A dark notch in the day's top-right corner."""
+    return (f'<path d="M{x + w - 7:g},{y:g}H{x + w - 2:g}A2,2 0 0 1 {x + w:g},{y + 2:g}V{y + 7:g}Z" '
+            'fill="#000" fill-opacity=".5"/>')
+
+
+def star(cx, cy, r, fill):
+    points = ' '.join(f'{cx + rr * math.sin(i * math.pi / 5):.1f},{cy - rr * math.cos(i * math.pi / 5):.1f}'
+                      for i, rr in zip(range(10), [r, r * .45] * 5))
+    return f'<polygon points="{points}" fill="{fill}"/>'
+
+
+def summary_mark(entries, x, y, w, h, t):
+    """A star if every part is solved, a green bar if every part 1 is, else a faint track."""
+    cx, cy = x + w / 2, y + h / 2
+    if all(p == 'correct' for e in entries for p in e['parts']):
+        return star(cx, cy, min(w, h) / 2 + 1, STAR)
+    if all(e['parts'][0] == 'correct' for e in entries):
+        return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="2" fill="{ALL_PART1}"/>'
+    if w < h:
+        return f'<rect x="{cx - 1:g}" y="{y:g}" width="2" height="{h:g}" rx="1" fill="{t["empty"]}"/>'
+    return f'<rect x="{x:g}" y="{cy - 1:g}" width="{w:g}" height="2" rx="1" fill="{t["empty"]}"/>'
+
+
+def results_svg(years, data, langs, t):
+    """Years down, days across; each day is split into one box per puzzle part. Each year and each day across
+    years also gets a summary mark between its label and the grid."""
+    cw, ch, gap, left, top, mark = 20, 24, 3, 56, 34, 10
+    days = max(day_count(y) for y in years)
+    right = left + days * (cw + gap)
+    out = []
+    for d in range(1, days + 1):
+        x = left + (d - 1) * (cw + gap)
+        out.append(svg_text(x + cw / 2, 12, d, t['muted'], 9.5, text_anchor='middle'))
+        out.append(summary_mark([data[y][d] for y in years if d in data[y]], x + 2, 18, cw - 4, mark, t))
+    for row, y in enumerate(years):
+        top_y = top + row * (ch + gap)
+        out.append(svg_text(left - mark - 10, top_y + ch / 2 + 4, y, t['text'], 11, text_anchor='end', font_weight=600))
+        out.append(summary_mark(list(data[y].values()), left - mark - 5, top_y + 2, mark, ch - 4, t))
+        for day, e in data[y].items():
+            x = left + (day - 1) * (cw + gap)
+            if all(p == 'missing' for p in e['parts']):
+                out.append(part_box('missing', x, top_y, cw, ch, None, t))
+                continue
+            n = len(e['parts'])
+            w = (cw - (n - 1) * 1.5) / n
+            out += [part_box(p, x + i * (w + 1.5), top_y, w, ch, e['ms'], t) for i, p in enumerate(e['parts'])]
+            if e['lang'] and e['lang'] != langs[y]:
+                out.append(lang_marker(x, top_y, cw, ch, e['lang'], t))
+        parts = [p for e in data[y].values() for p in e['parts']]
+        out.append(svg_text(right + 6, top_y + ch / 2 + 4,
+                        f'<tspan font-weight="700">{parts.count("correct")}</tspan>'
+                        f'<tspan fill="{t["muted"]}" font-size="9">/{len(parts)}</tspan>', t['text'], 11))
+        out.append(svg_text(right + 50, top_y + ch / 2 + 4, langs[y], t['muted']))
+
+    y = top + len(years) * (ch + gap) + 12
+    out.append(svg_text(4, y + 10, 'Each day is split into part 1 | part 2, coloured by run time when correct:', t['muted']))
+    x = 380
+    for (_, label), fill in zip(TIME_STEPS, TIME_FILLS):
+        out.append(f'<rect x="{x}" y="{y}" width="12" height="12" rx="2" fill="{fill}"/>' + svg_text(x + 16, y + 10, html.escape(label), t['text']))
+        x += 22 + 6 * len(label)
+    y, x = y + 20, 4
+    for kind, label in (('false', 'wrong answer'), ('fail', 'crash or not run'), ('missing', 'not solved')):
+        out.append(part_box(kind, x, y, 9, 13, None, t) + svg_text(x + 14, y + 10, label, t['text']))
+        x += 24 + 5.5 * len(label)
+    out += [part_box('correct', x + i * 7.5, y - 1, 6.5, 15, 50, t) for i in range(2)]
+    out.append(lang_marker(x, y - 1, 14, 15, 'c#', t) + svg_text(x + 19, y + 10, "not the year's main language", t['text']))
+    y, x = y + 20, 4
+    out.append(svg_text(x, y + 10, 'Each year (left) and day (top) overall:', t['muted']))
+    x += 200
+    for i, label in enumerate(('every part solved', 'every part 1 solved', 'neither')):
+        entries = [[{'parts': ['correct']}], [{'parts': ['correct', 'missing']}], [{'parts': ['missing']}]][i]
+        out.append(summary_mark(entries, x, y, 6, 12, t) if i else summary_mark(entries, x - 1, y, 8, 12, t))
+        out.append(svg_text(x + 12, y + 10, label, t['text']))
+        x += 30 + 5.5 * len(label)
+    width, height = right + 100, y + 18
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+            f'font-family="{FONT}">{"".join(out)}</svg>\n')
 
 
 def readme():
@@ -427,34 +531,21 @@ def readme():
     for y in years:
         ls = [e['lang'] for e in data[y].values() if e['lang']]
         langs[y] = max(set(ls), key=ls.count) if ls else ''
+    for name, theme in THEMES.items():
+        (ROOT / f'results-{name}.svg').write_text(results_svg(years, data, langs, theme), encoding='utf-8', newline='\n')
 
-    def cell(y, e):
-        glyphs = ''.join(GLYPHS[p] for p in e['parts'])
-        detail = ' '.join(x for x in (e['lang'] if e['lang'] != langs[y] else None, format_ms(e['ms'])) if x)
-        return f'{glyphs} <sub>{detail}</sub>' if detail else glyphs
-
-    rows = ['| Day | ' + ' | '.join(f'{y}<br><sub>{langs[y]}</sub>' for y in years) + ' |',
-            '|--:|' + ':--|' * len(years)]
-    for day in range(1, max(day_count(y) for y in years) + 1):
-        rows.append(f'| {day} | ' + ' | '.join(cell(y, data[y][day]) if day in data[y] else '' for y in years) + ' |')
-    totals = []
-    for y in years:
-        parts = [p for e in data[y].values() for p in e['parts']]
-        totals.append(f'**{parts.count("correct")}**/{len(parts)}')
-    rows.append('| ★ | ' + ' | '.join(totals) + ' |')
-
-    key = ' · '.join(f'`{GLYPHS[k]}` {label}' for k, label in (
-        ('correct', 'correct'), ('false', 'wrong answer'),
-        ('fail', 'crash or not run (or a wrong answer in Go and LINQPad)'), ('missing', 'not solved')))
-    out = [BEGIN, '', '## Results', '', *rows, '',
-           f'- **Key:** {key}. One mark per puzzle part.',
-           "- **Language:** each year's main one is under the year (`c#-lp` = C# in LINQPad, `py-nb` = Jupyter); "
-           'a day in another language is labelled.',
-           "- **Time:** how long the day's run took, including the runtime's startup (test durations for Go and C#).",
-           '- **Source:** `python update_results.py` runs the solvers, writes each `<year>/results.json` (with notes on '
-           'failures), and rebuilds this section.',
-           '', END]
-    block = '\n'.join(out)
+    block = '\n'.join([
+        BEGIN, '', '## Results', '',
+        '<picture>',
+        '  <source media="(prefers-color-scheme: dark)" srcset="results-dark.svg">',
+        '  <img alt="Grid of each year\'s puzzle results by day, coloured by run time" src="results-light.svg">',
+        '</picture>', '',
+        "- **Language:** each year's main one is on the right (`c#-lp` = C# in LINQPad, `py-nb` = Jupyter).",
+        "- **Time:** how long the day's run took, including the runtime's startup (test durations for Go and C#). "
+        'Wrong answers in Go and LINQPad show as crashes.',
+        '- **Source:** `python update_results.py` runs the solvers, writes each `<year>/results.json` (with notes on '
+        'failures and the exact times), and redraws the grid.',
+        '', END])
 
     path = ROOT / 'README.md'
     text = path.read_text(encoding='utf-8')
