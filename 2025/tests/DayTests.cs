@@ -21,10 +21,11 @@ namespace Aoc2025
             if (!Lprun.IsAvailable)
                 Assert.Ignore("lprun not found");
 
-            var (stdout, stderr) = Lprun.Run(Path.Combine(AocDir(), solver));
+            var (exitCode, stdout, stderr) = Lprun.Run(Path.Combine(AocDir(), solver));
             TestContext.Out.WriteLine(string.Join("\n", stdout));
             Assert.That(stderr, Is.Empty);
             Assert.That(stdout, Has.None.Contains("Exception"));
+            Assert.That(exitCode, Is.Zero, "lprun exit code");
         }
     }
 }

@@ -24,14 +24,13 @@ namespace Aoc2017
 
             var expected = ExtractResults(day);
 
-            var (results, stderr) = Lprun.Run(script.ToString());
+            var (exitCode, results, stderr) = Lprun.Run(script.ToString());
             if (stderr.Any())
                 Assert.Fail(stderr);
-
             if (results.Any() && results[0].Contains("Exception"))
                 Assert.Fail(results.StringJoin("\n"));
-            else
-                results.ShouldBe(expected);
+            exitCode.ShouldBe(0, "lprun exit code");
+            results.ShouldBe(expected);
         }
     }
 }

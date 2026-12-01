@@ -10,13 +10,13 @@ namespace Unity.Coding.Editor
     {
         public static readonly bool IsAvailable = ProcessUtility.IsOnPath("lprun");
 
-        // trimmed, non-empty stdout lines, and stderr
-        public static (string[] stdout, string stderr) Run(string scriptPath)
+        // stdout is trimmed, non-empty lines
+        public static (int exitCode, string[] stdout, string stderr) Run(string scriptPath)
         {
             var (stdout, stderr) = (new List<string>(), new List<string>());
-            ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", Path.GetFileName(scriptPath) },
+            var exitCode = ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", Path.GetFileName(scriptPath) },
                 Path.GetDirectoryName(scriptPath), stdout, stderr);
-            return (stdout.Select(s => s.Trim()).Where(s => s.Length > 0).ToArray(), string.Join("\n", stderr));
+            return (exitCode, stdout.Select(s => s.Trim()).Where(s => s.Length > 0).ToArray(), string.Join("\n", stderr));
         }
     }
 }

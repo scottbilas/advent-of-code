@@ -35,8 +35,9 @@ namespace AllDays
                     .Select(m => m.Groups[1].Value)
                     .ToArray();
 
-                var (results, stderr) = Lprun.Run(script.ToString());
+                var (exitCode, results, stderr) = Lprun.Run(script.ToString());
                 stderr.ShouldBe("");
+                exitCode.ShouldBe(0, "lprun exit code");
                 results.ShouldBe(expected);
             }
         }
