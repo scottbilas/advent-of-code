@@ -21,7 +21,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      its comments, which isn't necessarily agreeing: discuss with the user unless it's a simple change
      you strongly agree with.
   5. When the user says to merge: check that everything is done, all review threads are resolved and
-     nothing in the chat is a lingering todo or a decision/action for the user. Then merge, confirm it
+     nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it
      went through, say the session is ready to archive, and prefix the session title with "done: ".
 
   The user often just says "go". If it's unclear which step that means, don't guess: list the
