@@ -442,7 +442,9 @@ def part_box(kind, x, y, w, h, ms, t):
 
 
 def lang_marker(x, y, w, h, lang, t):
-    return f'<circle cx="{x + w / 2:g}" cy="{y + h + 1.5:g}" r="1.3" fill="{t["text"]}"/>'
+    """A dark notch in the day's top-right corner."""
+    return (f'<path d="M{x + w - 7:g},{y:g}H{x + w - 2:g}A2,2 0 0 1 {x + w:g},{y + 2:g}V{y + 7:g}Z" '
+            'fill="#000" fill-opacity=".5"/>')
 
 
 def results_svg(years, data, langs, t):
