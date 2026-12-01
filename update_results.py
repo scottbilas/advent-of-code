@@ -37,6 +37,7 @@ ROOT = Path(__file__).parent
 SLOW = {2016: {11: '>45 min'}, 2022: {16: '~85 s', 19: '>15 min'}, 2023: {16: '>15 min'}}
 RUN_SLOW = bool(os.environ.get('AOC_SLOW'))
 _skip = set()  # days the current year shouldn't run (slow)
+NOTEBOOK_TIMEOUT = 600  # seconds per cell
 DOTNET_ENV = {**os.environ, 'DOTNET_ROLL_FORWARD': 'Major', 'DOTNET_NOLOGO': '1'}
 
 
@@ -129,7 +130,7 @@ def python_days(year):
 def notebook_days(year):
     import nbformat
     from nbclient import NotebookClient
-    from nbclient.exceptions import CellExecutionError
+    from nbclient.exceptions import CellExecutionError, CellTimeoutError, DeadKernelError
 
     aoc = ROOT / str(year) / 'aoc'
     for day in range(1, day_count(year) + 1):
@@ -142,27 +143,41 @@ def notebook_days(year):
                         note='in progress' if notebook.exists() else None)
             continue
         nb = nbformat.read(notebook, as_version=4)
+        for cell in nb.cells:
+            if cell.cell_type == 'code':  # saved outputs would survive on cells that never run
+                cell.execution_count, cell.outputs = None, []
+                cell.metadata.pop('execution', None)
+        aborted = None
         try:
-            NotebookClient(nb, timeout=600, kernel_name='python3', resources={'metadata': {'path': str(aoc)}}).execute(
+            NotebookClient(nb, timeout=NOTEBOOK_TIMEOUT, kernel_name='python3', resources={'metadata': {'path': str(aoc)}}).execute(
                 stderr=subprocess.DEVNULL)  # the kernel's startup warnings
         except CellExecutionError:
             pass
+        except CellTimeoutError:
+            aborted = 'timed out'
+        except DeadKernelError:
+            aborted = 'kernel died'
 
         # each part is checked by a checkN(...) cell (utils.py asserts); execution stops at the first
         # failing cell. time = the checking cells' run times
         cells = [c for c in nb.cells if c.cell_type == 'code']
         error = next((i for i, c in enumerate(cells) if any(o.get('output_type') == 'error' for o in c.get('outputs', []))), None)
-        parts, ms, notes = [], 0.0, []
+        parts, ms, notes = [], 0.0, [aborted]
+        if aborted and error is None:
+            # a timeout or dead kernel leaves no error output; blame the first cell that didn't finish
+            # (nbclient skips empty cells)
+            error = next((i for i, c in enumerate(cells)
+                          if c.source.strip() and 'shell.execute_reply' not in c.metadata.get('execution', {})), 0)
         for part in range(1, part_count(year, day) + 1):
             check = next((i for i, c in enumerate(cells) if re.search(rf'^\s*check{part}\(', c.source, re.M)), None)
             if part > len(expected) or check is None:
                 parts.append('missing')
                 if check is None and part <= len(expected):
                     notes.append(f'part {part} has no check{part}() call')
-            elif error is None or check < error:
+            elif (error is None or check < error) and cells[check].get('execution_count') is not None:
                 parts.append('correct')
             elif check == error:
-                ename = next(o for o in cells[check].outputs if o.get('output_type') == 'error').get('ename')
+                ename = next((o for o in cells[check].outputs if o.get('output_type') == 'error'), {}).get('ename')
                 parts.append('false' if ename == 'AssertionError' else 'fail')
             else:
                 parts.append('fail')
