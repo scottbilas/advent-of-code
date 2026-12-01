@@ -11,4 +11,8 @@
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\libutils\libutils.csproj" />
+  </ItemGroup>
+
 </Project>

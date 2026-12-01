@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Shouldly;
@@ -11,9 +8,6 @@ namespace Aoc2019
 {
     class Day0xTests : AocFixture
     {
-        static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
-
         [Test, Parallelizable(ParallelScope.Children)]
         public void TestDay([Range(1, 25)] int day)
         {
@@ -28,17 +22,15 @@ namespace Aoc2019
             if (!script.FileExists())
                 Assert.Ignore("This day solved with something other than linqpad");
 
-            if (!s_HasLprun)
+            if (!Lprun.IsAvailable)
                 Assert.Ignore("lprun not found");
 
             var expected = ExtractResults(day);
 
-            var (stdout, stderr) = (new List<string>(), new List<string>());
-            ProcessUtility.ExecuteCommandLine("lprun", new[] { "-optimize", "-recompile", script.FileName }, testDir, stdout, stderr);
+            var (results, stderr) = Lprun.Run(script.ToString());
             if (stderr.Any())
-                Assert.Fail(stderr.StringJoin("\n"));
+                Assert.Fail(stderr);
 
-            var results = stdout.Select(s => s.Trim()).Where(s => s.Any()).ToArray();
             if (results.Any() && results[0].Contains("Exception"))
                 Assert.Fail(results.StringJoin("\n"));
             else

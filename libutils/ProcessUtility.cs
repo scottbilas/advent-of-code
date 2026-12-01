@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using JetBrains.Annotations;
@@ -106,6 +107,14 @@ namespace Unity.Coding.Editor
 
                 return process.ExitCode;
             }
+        }
+
+        // PATHEXT makes "lprun" find lprun.exe on Windows
+        public static bool IsOnPath(string name)
+        {
+            var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(';').Where(e => e.Length > 0).Prepend("").ToArray();
+            return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Where(dir => dir.Length > 0)
+                .Any(dir => extensions.Any(ext => File.Exists(Path.Combine(dir, name + ext))));
         }
 
         public static int ExecuteCommandLine(

@@ -1,9 +1,8 @@
-using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using NUnit.Framework;
+using Unity.Coding.Editor;
 
 namespace Aoc2025
 {
@@ -13,31 +12,19 @@ namespace Aoc2025
         static string AocDir([CallerFilePath] string path = null) =>
             Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path), "..", "aoc"));
 
-        static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
-
         static string[] Solvers => Directory.GetFiles(AocDir(), "day*.solver.linq").Select(Path.GetFileName).Order().ToArray();
 
         [Test, Parallelizable(ParallelScope.Children)]
         [TestCaseSource(nameof(Solvers))]
         public void Solve(string solver)
         {
-            if (!s_HasLprun)
+            if (!Lprun.IsAvailable)
                 Assert.Ignore("lprun not found");
 
-            using var process = Process.Start(new ProcessStartInfo("lprun", $"-optimize -recompile {solver}")
-            {
-                WorkingDirectory = AocDir(),
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            });
-            var stderr = process.StandardError.ReadToEndAsync();
-            var stdout = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-
-            TestContext.Out.WriteLine(stdout);
-            Assert.That(stderr.Result, Is.Empty);
-            Assert.That(stdout, Does.Not.Contain("Exception"));
+            var (stdout, stderr) = Lprun.Run(Path.Combine(AocDir(), solver));
+            TestContext.Out.WriteLine(string.Join("\n", stdout));
+            Assert.That(stderr, Is.Empty);
+            Assert.That(stdout, Has.None.Contains("Exception"));
         }
     }
 }

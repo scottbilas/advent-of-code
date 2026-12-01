@@ -1,19 +1,14 @@
-using System;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NiceIO;
 using NUnit.Framework;
 using Shouldly;
+using Unity.Coding.Editor;
 
 namespace AllDays
 {
     class LinqpadTests
     {
-        static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
-
         [Test, Parallelizable(ParallelScope.Children)]
         public void TestDay([Range(1, 25)] int day)
         {
@@ -28,7 +23,7 @@ namespace AllDays
             if (!scripts.Any())
                 Assert.Ignore("This day solved with something other than linqpad");
 
-            if (!s_HasLprun)
+            if (!Lprun.IsAvailable)
                 Assert.Ignore("lprun not found");
 
             foreach (var script in scripts)
@@ -40,25 +35,8 @@ namespace AllDays
                     .Select(m => m.Groups[1].Value)
                     .ToArray();
 
-                string[] results;
-                using (var process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "lprun",
-                    Arguments = $"-optimize {script}",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                }))
-                {
-                    results = process.StandardOutput.ReadToEnd()
-                        .Split('\n').Select(s => s.Trim()).Where(s => s.Any())
-                        .ToArray();
-
-                    process.StandardError.ReadToEnd().ShouldBe("");
-
-                    process.WaitForExit();
-                }
-
+                var (results, stderr) = Lprun.Run(script.ToString());
+                stderr.ShouldBe("");
                 results.ShouldBe(expected);
             }
         }
