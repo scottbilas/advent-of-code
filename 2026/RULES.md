@@ -163,9 +163,12 @@ prints the result.
   every block that has answers.
 - **Regression scripts:** `runtime/t/*.pl` (with an optional `NAME.in` as
   input) are checked by `test` against native `perl`, with no answers needed.
-  When a day stops being a test (day 0, for example), its solution moves there,
-  so the features it used stay covered. Add one whenever a fix needs pinning
-  down.
+  When a day stops being a test (day 0, for example), its solution moves there
+  as `retired-YYYY-dayN.pl`, so the features it used stay covered. Add one
+  whenever a fix needs pinning down.
+- **Copilot review:** `.github/instructions/solutions.instructions.md` tells
+  Copilot not to review solutions, inputs, puzzle text, checks or retired
+  solutions. It's an instruction, not a hard exclusion.
 - Expected sore spots, handled when they come up: 64-bit integers (JS numbers
   only have 53 exact bits), numeric vs string context, `sort` semantics,
   `sprintf`, the regex dialect, `local`.
