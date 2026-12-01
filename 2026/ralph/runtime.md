@@ -18,7 +18,8 @@ Each pass:
 5. If the fix involved subtle semantics (context, aliasing, edge values), pin
    it with a small `runtime/t/NAME.pl` script, whose output must match native
    perl.
-6. Reply with what you added (one or two lines) and the last line of
+6. Reply with a first line that works as a commit subject (under 60
+   characters, e.g. `chomp and <> in list context`), then the last line of
    `tools/test`.
 
 Only edit `runtime/`, and never edit the existing scripts in `runtime/t/`. A

@@ -27,7 +27,8 @@ Each pass:
 6. Run `tools/site`, then `tools/webcheck N`. Look at the screenshot it saves
    (open the PNG with Read) and judge it honestly. Iterate until it's both
    clear and good-looking.
-7. Reply with one line about what you built.
+7. Reply with a first line that works as a commit subject (under 60
+   characters, e.g. `day 3 viz: the grid filling in`).
 
 Never edit the solutions, checks, puzzle text, runtime or tools. Don't commit;
 the loop does that. Don't read anything outside the repo.

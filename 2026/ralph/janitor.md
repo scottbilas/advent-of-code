@@ -16,7 +16,8 @@ Each pass:
    different output, no visual difference on the site.
 4. Run `tools/test` and `tools/webcheck` again. Both must be all green. If
    they aren't, undo your change (`git checkout -- <file>`).
-5. Reply with one line about what you cleaned up. If nothing was clearly
+5. Reply with a first line that works as a commit subject (under 60
+   characters) for what you cleaned up. If nothing was clearly
    worth doing, change nothing and reply `DONE` alone on the last line.
 
 Don't touch `aoc/`, `tests/`, `tools/` or the existing `runtime/t/` scripts.
