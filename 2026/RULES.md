@@ -34,13 +34,17 @@ commit (below).
 
 ## Daily flow
 
-1. **Get.** I run `get N`. It downloads `aoc/dayN.input.txt` into the repo and
-   the puzzle text into my private folder, never into the repo.
+1. **Get.** I run `uv run tools/get.py N`. It downloads `aoc/dayN.input.txt`
+   into the repo and the puzzle text into my private folder as
+   `~/.aoc-private/2026/dayN.md`, never into the repo. The first time, it also
+   starts `dayN.checks` there from the puzzle's first example. It reads my
+   session cookie from `~/.adventofcode.session`, and `AOC_CONTACT` (if set)
+   goes in its User-Agent. I run it again after part 1 for part 2's text.
 2. **Solve** (local). I describe the approach and the Solver writes
    `aoc/dayN.solver.pl`. I run `check N` myself and either pass the failures
    on or keep them to myself. We repeat until both parts are correct.
-3. **Promote.** I copy my checks file into `tests/dayN.checks`, add the
-   puzzle text as `aoc/dayN.results.md` and run `uv run tools/bake_site.py`. One commit:
+3. **Promote.** I copy my checks file into `tests/dayN.checks`, copy
+   `~/.aoc-private/2026/dayN.md` to `aoc/dayN.results.md` and run `uv run tools/bake_site.py`. One commit:
    "2026 Day N". Until the runtime catches up, the site shows that day's
    `unsupported …` error, which is fine.
    From then on the solution is **frozen**.
@@ -207,7 +211,7 @@ prints the result.
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                check.py, test.py, bake_site.py, webcheck.py, aoclib.py
+  tools/                get.py, check.py, test.py, bake_site.py, webcheck.py, aoclib.py
   ralph/                loop.py and one prompt per cloud role
   runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
   web/                  the site; web/data.js (generated), web/viz/dayN.js
@@ -242,7 +246,8 @@ prints the result.
 
 1. No agent reads a puzzle statement, sample answers or my checks before
    promotion.
-2. No agent visits adventofcode.com. Only `get`, which I run, talks to it.
+2. Nothing talks to adventofcode.com except `get.py`, run on my machine (by me,
+   or by the orchestrator when I ask it to). No agent browses the site.
 3. After promotion, the solution and its checks don't change. The runtime has
    to handle the solution as written.
 4. A red `test` means the runtime is wrong, not the test.

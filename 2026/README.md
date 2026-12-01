@@ -6,6 +6,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 
 | Command | Who runs it | What it does |
 |---|---|---|
+| `uv run tools/get.py [<day>]` | me or the orchestrator | Downloads `aoc/dayN.input.txt`, and the puzzle text (plus a checks template, the first time) into `~/.aoc-private/2026/`. Reads the session cookie from `~/.adventofcode.session`; `AOC_CONTACT` goes in the User-Agent |
 | `uv run tools/check.py N` | me | Runs `aoc/dayN.solver.pl` (native perl) against `~/.aoc-private/2026/dayN.checks`, or against `tests/dayN.checks` once promoted |
 | `uv run tools/check.py N --js` | me | The same, using the JS runtime |
 | `uv run tools/test.py [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh |
@@ -18,7 +19,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 ## Promote a day
 
 ```
-# copy ~/.aoc-private/2026/dayN.checks into tests/, and the puzzle text to aoc/dayN.results.md
+# copy ~/.aoc-private/2026/dayN.checks into tests/, and ~/.aoc-private/2026/dayN.md to aoc/dayN.results.md
 uv run tools/bake_site.py
 git add aoc/dayN.* tests/dayN.checks web/data.js && git commit -m "2026 Day N"
 ```
