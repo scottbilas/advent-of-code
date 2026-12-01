@@ -441,6 +441,10 @@ def part_box(kind, x, y, w, h, ms, t):
     return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="2" fill="{BAD}"/>' + bad_mark(kind, x, y, w, h)
 
 
+def lang_marker(x, y, w, h, lang, t):
+    return f'<circle cx="{x + w / 2:g}" cy="{y + h + 1.5:g}" r="1.3" fill="{t["text"]}"/>'
+
+
 def results_svg(years, data, langs, t):
     """Years down, days across; each day is split into one box per puzzle part."""
     cw, ch, gap, left, top = 20, 24, 3, 40, 18
@@ -460,7 +464,7 @@ def results_svg(years, data, langs, t):
             w = (cw - (n - 1) * 1.5) / n
             out += [part_box(p, x + i * (w + 1.5), top_y, w, ch, e['ms'], t) for i, p in enumerate(e['parts'])]
             if e['lang'] and e['lang'] != langs[y]:
-                out.append(f'<circle cx="{x + cw / 2:g}" cy="{top_y + ch + 1.5:g}" r="1.3" fill="{t["text"]}"/>')
+                out.append(lang_marker(x, top_y, cw, ch, e['lang'], t))
         parts = [p for e in data[y].values() for p in e['parts']]
         out.append(svg_text(right + 6, top_y + ch / 2 + 4,
                         f'<tspan font-weight="700">{parts.count("correct")}</tspan>'
@@ -477,8 +481,8 @@ def results_svg(years, data, langs, t):
     for kind, label in (('false', 'wrong answer'), ('fail', 'crash or not run'), ('missing', 'not solved')):
         out.append(part_box(kind, x, y, 9, 13, None, t) + svg_text(x + 14, y + 10, label, t['text']))
         x += 24 + 5.5 * len(label)
-    out.append(f'<circle cx="{x + 4}" cy="{y + 6.5}" r="1.5" fill="{t["text"]}"/>'
-               + svg_text(x + 11, y + 10, "not the year's main language", t['text']))
+    out += [part_box('correct', x + i * 7.5, y - 1, 6.5, 15, 50, t) for i in range(2)]
+    out.append(lang_marker(x, y - 1, 14, 15, 'c#', t) + svg_text(x + 19, y + 10, "not the year's main language", t['text']))
     width, height = right + 100, y + 18
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
             f'font-family="{FONT}">{"".join(out)}</svg>\n')
