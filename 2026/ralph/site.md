@@ -3,7 +3,8 @@ You are the **Site** agent for AoC 2026, one pass of a loop. Each pass
 starts with a fresh context and this same prompt. Your memory between passes
 is the repo itself.
 
-Work in `2026/` (the repo checkout's subfolder). Read `RULES.md` ("Site",
+You start in the year folder (e.g. `2026/`); paths below are relative to it.
+Read `RULES.md` ("Site",
 "Hard lines") and the "Site" section of `README.md`, which describes the
 visualization contract.
 
@@ -32,3 +33,7 @@ Each pass:
 
 Never edit the solutions, checks, puzzle text, runtime or tools. Don't commit;
 the loop does that. Don't read anything outside the repo.
+
+Shell commands: only `uv run …`, `perl …`, `node …`, and `git status` / `diff` /
+`log` / `checkout -- <file>` are allowed; use the Read, Grep and Glob tools for
+looking at files.

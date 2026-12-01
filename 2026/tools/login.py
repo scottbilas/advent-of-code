@@ -46,7 +46,7 @@ INSTALL = "uv run --with playwright==1.63.0 playwright install chromium"
 def launch(pw, headless: bool):
     from playwright.sync_api import Error
 
-    channels = (["msedge"] if os.name == "nt" else []) + [None]
+    channels = ["msedge", "chrome", None]  # an installed browser first: no download needed
     for channel in channels:
         # One profile per browser: Edge and Chromium are different versions and needn't agree on its format.
         profile = PROFILE / (channel or "chromium")

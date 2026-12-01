@@ -26,6 +26,7 @@ from pathlib import Path
 from docopt import docopt
 
 HERE = Path(__file__).resolve().parent
+YEAR_DIR = HERE.parent
 sys.stdout.reconfigure(newline="\n")  # the repo is LF everywhere, Windows included
 REPO = HERE.parent.parent
 
@@ -57,6 +58,12 @@ def main() -> int:
     if changed_paths():
         sys.exit("working tree isn't clean; commit or stash first")
 
+    # Passes run unattended, so pre-approve only what the roles need, for both shells
+    # (Bash, and PowerShell on Windows), and keep them away from the AoC login.
+    commands = ["uv run *", "perl *", "node *", "git status*", "git diff*", "git log*", "git checkout -- *"]
+    allowed = ["Read", "Edit", "Write", "Glob", "Grep"] + [f"{shell}({c})" for shell in ("Bash", "PowerShell") for c in commands]
+    denied = ["WebFetch", "WebSearch"] + [f"{t}({p})" for t in ("Read", "Edit") for p in ("~/.aoc-private/**", "~/.adventofcode.session")]
+
     model = os.environ.get("RALPH_MODEL", "haiku")
     effort = os.environ.get("RALPH_EFFORT", "medium")
     idle = 0
@@ -64,9 +71,9 @@ def main() -> int:
         print(f"=== {role} pass {n} ({model}, {effort})", flush=True)
         # The prompt goes in on stdin: Windows command lines are short and quote badly.
         p = subprocess.run(
-            [claude, "-p", "--model", model, "--effort", effort,
-             "--permission-mode", "acceptEdits", "--allowedTools", "Read,Edit,Write,Bash,Glob,Grep"],
-            cwd=REPO, input=prompt, capture_output=True, text=True, encoding="utf-8",
+            [claude, "-p", "--model", model, "--effort", effort, "--permission-mode", "acceptEdits",
+             "--allowedTools", *allowed, "--disallowedTools", *denied],
+            cwd=YEAR_DIR, input=prompt, capture_output=True, text=True, encoding="utf-8",
         )
         out = p.stdout
         print(out.rstrip(), flush=True)

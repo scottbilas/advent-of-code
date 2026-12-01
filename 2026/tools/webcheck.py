@@ -6,7 +6,8 @@
 given ones): no page errors, "Run all checks" shows no failure, and the viz (if
 any) plays to the end. Saves a screenshot per day. Exits 0 only when all pass.
 
-First run on a new machine: uv run --with playwright==1.63.0 playwright install chromium
+Uses an installed Edge or Chrome; without one, first run:
+uv run --with playwright==1.63.0 playwright install chromium
 
 Usage:
   webcheck.py [<day>...] [--shots=<dir>]
@@ -33,10 +34,16 @@ def main() -> int:
     url = (aoclib.ROOT / "web" / "index.html").as_uri()
 
     with sync_playwright() as pw:
-        try:
-            browser = pw.chromium.launch()
-        except Error as e:
-            sys.exit(f"{e}\n\nInstall the browser: uv run --with playwright==1.63.0 playwright install chromium")
+        # An installed browser saves Playwright's own Chromium download; that copy is the fallback.
+        for channel in ("msedge", "chrome", None):
+            try:
+                browser = pw.chromium.launch(channel=channel)
+                break
+            except Error as e:
+                last = e
+        else:
+            sys.exit(f"{str(last).splitlines()[0]}\n\nNo browser found. Install Edge or Chrome, or: "
+                     "uv run --with playwright==1.63.0 playwright install chromium")
         page = browser.new_page(viewport={"width": 1400, "height": 1200})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))

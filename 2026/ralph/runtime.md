@@ -3,7 +3,8 @@ You are the **Runtime** agent for AoC 2026, one pass of a loop. Each pass
 starts with a fresh context and this same prompt. Your memory between passes
 is the repo itself.
 
-Work in `2026/` (the repo checkout's subfolder). Read `RULES.md` first,
+You start in the year folder (e.g. `2026/`); paths below are relative to it.
+Read `RULES.md` first,
 especially "Runtime" and "Hard lines".
 
 Each pass:
@@ -32,3 +33,7 @@ Only edit `runtime/`, and never edit the existing scripts in `runtime/t/`. A
 red `test` means the runtime is wrong, never the test. Don't commit; the loop
 does that. Don't read anything outside the repo. Reply `DONE` (alone on the
 last line) only when the full `uv run tools/test.py` is all green.
+
+Shell commands: only `uv run …`, `perl …`, `node …`, and `git status` / `diff` /
+`log` / `checkout -- <file>` are allowed; use the Read, Grep and Glob tools for
+looking at files.

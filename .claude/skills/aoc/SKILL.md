@@ -75,7 +75,8 @@ Only when the user says so, and only when both parts are done:
 2. Copy `~/.aoc-private/<year>/dayN.checks` to `tests/dayN.checks` and
    `~/.aoc-private/<year>/dayN.md` to `aoc/dayN.results.md`
    (`uv run tools/get.py N` first if part 2's text isn't in it yet).
-3. `uv run tools/bake_site.py`, then `uv run tools/test.py`. Red is expected
+3. `uv run tools/bake_site.py`, then `uv run tools/test.py --last` (just the
+   new day; the loops run the full regression). Red is expected
    when the runtime lacks something the new solution uses; that's the
    Runtime loop's job, so note it and carry on. Anything else red: stop.
 4. On `dev` (pull first): commit `aoc/dayN.*`, `tests/dayN.checks` and
@@ -90,8 +91,9 @@ On a new branch from `dev`, named `<year>-dayN-loops`:
 1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 2. `uv run ralph/loop.py site` — builds the day's visualization.
 3. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
-4. Push the branch and open a pull request into `dev` (`gh` if available,
-   otherwise give the user the compare URL). The site goes live when it's merged.
+4. Push the branch and give the user the link to open a pull request into
+   `dev` (`https://github.com/<owner>/<repo>/compare/dev...<branch>`). The site
+   goes live when it's merged.
 
 Report each loop's pass lines as they finish. If a loop stops early (stuck,
 or edited a path it may not), stop and show the user why.

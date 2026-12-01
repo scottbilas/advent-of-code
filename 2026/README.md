@@ -2,6 +2,13 @@
 
 The rules are in [RULES.md](RULES.md). This file covers the commands.
 
+## Requirements
+
+`uv`, `perl`, `node` and `git` on the PATH. Install them with your OS's usual
+package manager. The browser-driving tools (`login.py`, `webcheck.py`) use an
+installed Edge or Chrome; with neither, run
+`uv run --with playwright==1.63.0 playwright install chromium` once.
+
 ## Commands (run from `2026/`)
 
 | Command | Who runs it | What it does |

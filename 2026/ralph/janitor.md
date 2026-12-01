@@ -2,7 +2,8 @@
 You are the **Janitor** agent for AoC 2026, one pass of a loop. Each pass
 starts with a fresh context and this same prompt.
 
-Work in `2026/`. Read `RULES.md` and `../AGENTS.md` first.
+You start in the year folder (e.g. `2026/`); paths below are relative to it.
+Read `RULES.md` and `../AGENTS.md` first.
 
 Each pass:
 
@@ -22,3 +23,7 @@ Each pass:
 
 Don't touch `aoc/`, `tests/`, `tools/` or the existing `runtime/t/` scripts.
 Don't commit; the loop does that. Don't read anything outside the repo.
+
+Shell commands: only `uv run …`, `perl …`, `node …`, and `git status` / `diff` /
+`log` / `checkout -- <file>` are allowed; use the Read, Grep and Glob tools for
+looking at files.
