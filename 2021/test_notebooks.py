@@ -1,6 +1,7 @@
 """Runs each aoc/dayN.solver.ipynb as a test. The notebooks assert their own answers (utils.check*),
 so a day passes if no cell raises. Like render.ps1, days with an empty results file are skipped."""
 
+import asyncio
 import re
 from pathlib import Path
 
@@ -41,4 +42,5 @@ def test_notebook(notebook):
     client = NotebookClient(
         nb, timeout=TIMEOUT, kernel_name='python3',
         resources={'metadata': {'path': str(AOC)}})  # notebooks load their files relative to aoc/
-    client.execute()
+    # execute() leaves its event loop open, and pytest reports the leak when it's collected
+    asyncio.run(client.async_execute())
