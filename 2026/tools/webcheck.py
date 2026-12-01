@@ -47,7 +47,10 @@ def main() -> int:
         page = browser.new_page(viewport={"width": 1400, "height": 1200})
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("console", lambda m: m.type == "error" and not re.search(r"fonts\.(googleapis|gstatic)", m.text)
+        # Web fonts are optional (the site falls back offline); a failed font load names its URL in the location.
+        fonts = re.compile(r"fonts\.(googleapis|gstatic)")
+        page.on("console", lambda m: m.type == "error"
+                and not fonts.search(m.text + " " + (m.location or {}).get("url", ""))
                 and errors.append(m.text))
 
         page.goto(url)
