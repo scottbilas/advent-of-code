@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.stdout.reconfigure(newline="\n")  # the repo is LF everywhere, Windows included
 REPO = HERE.parent.parent
 
 

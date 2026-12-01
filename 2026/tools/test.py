@@ -25,6 +25,7 @@ def check_day(day: int) -> int:
             inp = aoclib.input_file(b)
             runs = {"native": aoclib.native(script, inp), "js": aoclib.js(script, inp)}
             why = [f"{k} exit status {r.exit}" for k, r in runs.items() if r.exit]
+            why += [f"{k} output has CR (should be LF)" for k, r in runs.items() if "\r" in r.out]
             if runs["native"].out != runs["js"].out:
                 why.append("native and js output differ")
             for p in (1, 2):
@@ -52,6 +53,7 @@ def check_regressions() -> int:
         inp = inp if inp.is_file() else None   # no file: stdin, which is the null device
         runs = {"native": aoclib.native(pl, inp), "js": aoclib.js(pl, inp)}
         why = [f"{k} exit status {r.exit}" for k, r in runs.items() if r.exit]
+        why += [f"{k} output has CR (should be LF)" for k, r in runs.items() if "\r" in r.out]
         if runs["native"].out != runs["js"].out:
             why.append("native and js output differ")
         n, j = runs["native"], runs["js"]

@@ -221,7 +221,11 @@ prints the result.
   declared inline and pinned.
 - **Cross-platform:** everything has to work on Windows, macOS and Linux. Use
   `pathlib`, pass commands to `subprocess` as lists (no shell), don't rely on
-  shebangs or on `/dev/null`, and expect CRLF from Perl on Windows.
+  shebangs or on `/dev/null`.
+- **LF everywhere**, as `.gitattributes` and `.editorconfig` already say for
+  files. The tools carry that over to output too: they run perl with
+  `PERLIO=perlio` (otherwise Perl on Windows prints CRLF), compare its output
+  byte for byte, and write LF themselves on every OS.
 - The JS in `runtime/` and `web/` is the product, not a supporting script, so
   it stays JS.
 

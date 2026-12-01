@@ -1,14 +1,23 @@
 """Shared helpers for the 2026 tools. Standard library only, so every PEP 723
 script next to it can import it."""
 
+import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent          # 2026/
+
+# The repo is LF everywhere; on Windows, Python would print CRLF when redirected.
+for _stream in (sys.stdout, sys.stderr):
+    _stream.reconfigure(newline="\n")
+
+# Perl on Windows defaults to a CRLF-translating I/O layer; this makes it print LF like everywhere else.
+PERL_ENV = {**os.environ, "PERLIO": "perlio"}
 PRIVATE = Path.home() / ".aoc-private" / "2026"
 
 
@@ -83,18 +92,17 @@ class Run:
     err: str
 
 
-def run(cmd: list[str]) -> Run:
+def run(cmd: list[str], env: dict | None = None) -> Run:
     t = time.perf_counter()
-    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True)
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, env=env)
     ms = int((time.perf_counter() - t) * 1000)
-    # Perl on Windows writes CRLF; the JS runtime never does.
-    out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    out = p.stdout.decode("utf-8", "replace")
     answers = {int(m[1]): m[2] for m in re.finditer(r"^([12]):[ \t]*(.*?)[ \t]*$", out, re.M)}
     return Run(out, answers, ms, p.returncode, p.stderr.decode("utf-8", "replace"))
 
 
 def native(script: Path, inp: Path | None) -> Run:
-    return run(["perl", str(script)] + ([str(inp)] if inp else []))
+    return run(["perl", str(script)] + ([str(inp)] if inp else []), PERL_ENV)
 
 
 def js(script: Path, inp: Path | None) -> Run:

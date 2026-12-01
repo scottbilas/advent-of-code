@@ -15,7 +15,7 @@ OUT = aoclib.ROOT / "web" / "data.js"
 
 
 def read(path) -> str | None:
-    # newline="" keeps the file's own line endings, so the output is the same on every OS.
+    # newline="": bytes as checked out (LF, per .gitattributes), no translation.
     return path.read_text(encoding="utf-8", newline="") if path.is_file() else None
 
 
@@ -49,7 +49,7 @@ def main() -> int:
             return 1
         print("web/data.js is up to date")
         return 0
-    OUT.write_text(js, encoding="utf-8", newline="")
+    OUT.write_text(js, encoding="utf-8", newline="\n")
     print(f"wrote web/data.js ({len(json.loads(js[js.index('['):js.rindex(']') + 1]))} days, {len(js.encode())} bytes)")
     return 0
 
