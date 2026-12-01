@@ -163,13 +163,17 @@ prints the result.
   fonts are the one allowed exception, because they fall back gracefully.
 - Each visualization is a separate per-day JS file that uses the interpreter's
   taps. Solutions stay untouched and look the same as they do natively.
-- Hosting can be decided later (GitHub Pages is the obvious choice).
+- **Hosting:** GitHub Pages, at `https://scottbilas.github.io/advent-of-code/`.
+  `.github/workflows/pages-2026.yml` publishes `web/` and `runtime/perl.js` on
+  every push to `dev` that touches them. The site appears once a promotion is
+  merged, even if the runtime hasn't caught up yet.
 
 ## Layout
 
 ```
 2026/
   RULES.md              this file
+  index.html            redirects to web/ (the Pages root)
   aoc/
     dayN.solver.pl      frozen once promoted
     dayN.input.txt      committed (same as previous years)

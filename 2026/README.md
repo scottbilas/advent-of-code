@@ -11,7 +11,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 | `tools/test [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh |
 | `tools/site` | me at promotion, or cloud | Bakes the promoted days into `web/data.js` |
 | `node runtime/cli.js aoc/dayN.solver.pl [input]` | anyone | Runs a solution with the JS runtime |
-| open `web/index.html` | anyone | The site. No server needed |
+| open `web/index.html` | anyone | The site. No server needed. Live at https://scottbilas.github.io/advent-of-code/ once deployed from `dev` |
 
 ## Promote a day
 
