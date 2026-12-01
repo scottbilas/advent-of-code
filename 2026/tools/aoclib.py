@@ -1,4 +1,4 @@
-"""Shared helpers for the 2026 tools. Standard library only, so every PEP 723
+"""Shared helpers for a year's tools. Standard library only, so every PEP 723
 script next to it can import it."""
 
 import os
@@ -10,7 +10,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # 2026/
+ROOT = Path(__file__).resolve().parent.parent          # the year folder, e.g. 2026/
+YEAR = int(ROOT.name)                                   # so next year is a copy of this folder
 
 # The repo is LF everywhere; on Windows, Python would print CRLF when redirected.
 for _stream in (sys.stdout, sys.stderr):
@@ -18,7 +19,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 # Perl on Windows defaults to a CRLF-translating I/O layer; this makes it print LF like everywhere else.
 PERL_ENV = {**os.environ, "PERLIO": "perlio"}
-PRIVATE = Path.home() / ".aoc-private" / "2026"
+PRIVATE = Path.home() / ".aoc-private" / str(YEAR)
 
 
 def checks_path(day: int) -> Path | None:

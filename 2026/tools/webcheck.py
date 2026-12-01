@@ -12,7 +12,7 @@ Usage:
   webcheck.py [<day>...] [--shots=<dir>]
 
 Options:
-  --shots=<dir>  Where to save screenshots (default: aoc2026-webcheck in the temp folder).
+  --shots=<dir>  Where to save screenshots (default: aocYEAR-webcheck in the temp folder).
 """
 
 import re
@@ -28,7 +28,7 @@ import aoclib
 
 def main() -> int:
     args = docopt(__doc__)
-    shots = Path(args["--shots"]).resolve() if args["--shots"] else Path(tempfile.gettempdir()) / "aoc2026-webcheck"
+    shots = Path(args["--shots"]).resolve() if args["--shots"] else Path(tempfile.gettempdir()) / f"aoc{aoclib.YEAR}-webcheck"
     shots.mkdir(parents=True, exist_ok=True)
     url = (aoclib.ROOT / "web" / "index.html").as_uri()
 

@@ -16,44 +16,49 @@ why. Don't just drift away from it.
   existing Perl-to-JS projects.
 - It's meant to be fun.
 
-## Two places, four roles
+## Roles
+
+Everything runs on my Windows machine. The cloud is only where the site is
+hosted.
 
 | Role | Where | Does | Never |
 |---|---|---|---|
-| **Me** | local | Reads the puzzle, works out the algorithm, writes and runs the checks, decides when a day is solved | Hand-writes code (barring emergencies; see Exceptions) |
-| **Solver** | local Claude Code session | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
-| **Runtime** | cloud, Ralph loop | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
-| **Site** | cloud | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
-| **Janitor** | cloud, every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
+| **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
+| **Orchestrator** | Claude Code session at the repo root, following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
+| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the orchestrator | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
+| **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
+| **Janitor** | Ralph loop (`janitor`), every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
 
-Default model: Haiku at medium effort. I can change this per role.
+Default model for the agents: Haiku at medium effort. I can change this per role.
 
-The local side is for solving: live Perl, quick iteration. The cloud side is
-for the fun part: interpreter and website. The two meet in a single **promote**
+Solving and the fun part (interpreter, website) meet in a single **promote**
 commit (below).
 
 ## Daily flow
 
-1. **Get.** I run `uv run tools/get.py N`. It downloads `aoc/dayN.input.txt`
-   into the repo and the puzzle text into my private folder as
-   `~/.aoc-private/2026/dayN.md`, never into the repo. The first time, it also
-   starts `dayN.checks` there from the puzzle's first example. It reads my
-   session cookie from `~/.adventofcode.session`, and `AOC_CONTACT` (if set)
-   goes in its User-Agent. I run it again after part 1 for part 2's text.
-2. **Solve** (local). I describe the approach and the Solver writes
-   `aoc/dayN.solver.pl`. I run `check N` myself and either pass the failures
-   on or keep them to myself. We repeat until both parts are correct.
-3. **Promote.** I copy my checks file into `tests/dayN.checks`, copy
-   `~/.aoc-private/2026/dayN.md` to `aoc/dayN.results.md` and run `uv run tools/bake_site.py`. One commit:
-   "2026 Day N". Until the runtime catches up, the site shows that day's
-   `unsupported …` error, which is fine.
-   From then on the solution is **frozen**.
-4. **Runtime** (cloud). The Ralph loop runs `test` and keeps fixing the
-   interpreter until day N, and every earlier day, pass.
-5. **Site** (cloud). Day N shows up on the website, then gets a visualization.
-6. **Janitor** (cloud, occasionally). Cleans up.
+I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
 
-Days 4 to 6 can lag behind. Solving never waits for the cloud side.
+1. **Start** (`/aoc start N`). It checks my adventofcode.com login
+   (`tools/login.py`, which opens a browser window for me if the cookie has
+   expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the
+   puzzle text into my private folder as `~/.aoc-private/2026/dayN.md`, never
+   into the repo, and the first time a starter `dayN.checks` there from the
+   puzzle's first example. It shows me the puzzle.
+2. **Solve.** I open the Solver session, describe the approach, and it writes
+   `aoc/dayN.solver.pl`. `/aoc check N` runs my checks; I pass on to the
+   Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in.
+3. **Promote** (`/aoc promote N`, only when I say). My checks go to
+   `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site
+   data is rebaked, and it's one commit on `dev`: "2026 Day N". Until the
+   runtime catches up, the site shows that day's `unsupported …` error, which
+   is fine. From then on the solution is **frozen**.
+4. **Loops** (`/aoc loops`). On a branch: the Runtime loop fixes the
+   interpreter until day N and every earlier day pass, then the Site loop adds
+   the day's visualization. A pull request into `dev`; merging it deploys.
+5. **Janitor** (`/aoc janitor`, occasionally). Cleans up, same way.
+
+Days can lag behind on the site. Solving never waits for the loops.
 
 ## Keeping the tests away from the Solver
 
@@ -62,14 +67,16 @@ changing code to keep them passing. So:
 
 - Checks for unsolved days live **outside the repo**, in
   `~/.aoc-private/2026/dayN.checks`. Puzzle text goes in the same folder.
-- `check N` is **my** command. The Solver doesn't run it. What the Solver
+- `check N` is **my** command (the orchestrator runs it for me). The Solver
+  doesn't run it. What the Solver
   learns about a failure is whatever I choose to tell it: a sample, a wrong
   number, or just "wrong".
 - The Solver may run its own solution on the real input (the input gives
   nothing away) and on any data I paste into the chat.
-- Enforcement: deny rules in the local Claude Code settings plus a sandbox
-  read-deny on `~/.aoc-private`. **Setup test:** ask the Solver to read that
-  folder and make sure it can't.
+- Enforcement: the Solver's session starts in `aoc/`, and
+  `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`,
+  the tools and the puzzle text. **Setup test:** on the first real day, ask
+  the Solver to read those and make sure it can't.
 - Later idea, off by default: a `blind-check N` the Solver may run, which
   prints only `p1 ok / p2 FAIL` and no data. I'd enable it per day if I ever
   want it.
@@ -167,12 +174,10 @@ prints the result.
   every block that has answers.
 - **Regression scripts:** `runtime/t/*.pl` (with an optional `NAME.in` as
   input) are checked by `test` against native `perl`, with no answers needed.
-  When a day stops being a test (a rehearsal day, say), its solution moves there
-  as `retired-YYYY-dayN.pl`, so the features it used stay covered. Add one
-  whenever a fix needs pinning down.
+  Small scripts that pin down a fiddly bit of Perl behavior once it's
+  implemented. Promoted days cover everything else.
 - **Copilot review:** `.github/instructions/solutions.instructions.md` tells
-  Copilot not to review solutions, inputs, puzzle text, checks or retired
-  solutions. It's an instruction, not a hard exclusion.
+  Copilot not to review solutions, inputs, puzzle text or checks. It's an instruction, not a hard exclusion.
 - Expected sore spots, handled when they come up: 64-bit integers (JS numbers
   only have 53 exact bits), numeric vs string context, `sort` semantics,
   `sprintf`, the regex dialect, `local`.
@@ -205,17 +210,21 @@ prints the result.
 2026/
   RULES.md              this file
   index.html            redirects to web/ (the Pages root)
-  aoc/
+  aoc/                  the Solver's folder: its session starts here
+    CLAUDE.md           the Solver's standing instructions
+    .claude/settings.json   Haiku, medium effort, and what it may not read
     dayN.solver.pl      frozen once promoted
     dayN.input.txt      committed (same as previous years)
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                get.py, check.py, test.py, bake_site.py, webcheck.py, aoclib.py
-  ralph/                loop.py and one prompt per cloud role
+  tools/                login.py, get.py, check.py, test.py, bake_site.py, webcheck.py, aoclib.py
+  ralph/                loop.py and one prompt per loop role
   runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
   web/                  the site; web/data.js (generated), web/viz/dayN.js
 ~/.aoc-private/2026/    outside the repo: in-progress checks and puzzle text
+~/.aoc-private/browser-profile/   login.py's browser profile (my AoC login)
+.claude/skills/aoc/     (repo root) the orchestrator's playbook, the /aoc skill
 ```
 
 ## Supporting scripts

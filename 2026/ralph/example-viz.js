@@ -1,5 +1,5 @@
-// Example viz, from the day 0 rehearsal (2024 day 1; its solution is
-// runtime/t/retired-2024-day1-haiku.pl). Not loaded by the site: a pattern to copy.
+// Example viz, from the day 0 rehearsal (2024 day 1). Not loaded by the site:
+// a pattern to copy. It watched the solution's @left, @right, $sum and $score.
 // Two number lines, left list and right list. Part 1 joins the
 // sorted lists pair by pair (the slant of each rung is its distance); part 2
 // lights up every left number that also appears on the right, thicker the more

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "haiku",
+  "effortLevel": "medium",
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "allow": [
+      "Bash(perl day*)",
+      "PowerShell(perl day*)"
+    ],
+    "deny": [
+      "Read(//**/tests/**)",
+      "Edit(//**/tests/**)",
+      "Read(//**/tools/**)",
+      "Edit(//**/tools/**)",
+      "Read(//**/web/**)",
+      "Edit(//**/web/**)",
+      "Read(//**/runtime/**)",
+      "Edit(//**/runtime/**)",
+      "Read(~/.aoc-private/**)",
+      "Edit(~/.aoc-private/**)",
+      "Read(~/.adventofcode.session)",
+      "Read(**/*.results.md)",
+      "Edit(**/*.results.md)",
+      "WebFetch",
+      "WebSearch",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(uv *)",
+      "PowerShell(Invoke-WebRequest *)",
+      "PowerShell(Invoke-RestMethod *)",
+      "PowerShell(uv *)"
+    ]
+  }
+}

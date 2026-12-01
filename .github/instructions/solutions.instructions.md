@@ -1,5 +1,5 @@
 ---
-applyTo: "**/day*.solver*,**/day*.input.txt,**/day*.results.*,*/aoc/day*/**,2026/tests/**,2026/runtime/t/retired-*"
+applyTo: "**/day*.solver*,**/day*.input.txt,**/day*.results.*,*/aoc/day*/**,2026/tests/**"
 ---
 
 These files are Advent of Code puzzle solutions, puzzle inputs, puzzle text and

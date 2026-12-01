@@ -4,7 +4,7 @@
 # ///
 """Run a day's solution against its checks. My command, while solving.
 
-Uses ~/.aoc-private/2026/dayN.checks while in progress, tests/dayN.checks once
+Uses ~/.aoc-private/YEAR/dayN.checks while in progress, tests/dayN.checks once
 promoted.
 
 Usage:

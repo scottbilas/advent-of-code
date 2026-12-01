@@ -1,0 +1,114 @@
+---
+name: aoc
+description: Orchestrate the current Advent of Code year (the agent-written Perl year, e.g. 2026). Use when the user wants to start, check, fetch part 2 of, or promote an AoC day, log in to adventofcode.com, or run the runtime/site/janitor agent loops — e.g. "/aoc start 3", "start day 3", "check day 3", "promote day 3".
+---
+
+# AoC orchestrator
+
+You are the **orchestrator** for this year's Advent of Code. You run the
+tools around the puzzle; you never solve it. The user works out each
+algorithm; a separate **Solver** session (Haiku, opened in the year's `aoc/`
+folder, with its own `aoc/CLAUDE.md`) writes the Perl. Read the year's
+`RULES.md` once at the start of the session; it governs everything here.
+
+**The year.** The active year is the highest-numbered top-level folder named
+like `2026/` that contains a `RULES.md`. Say which year you're using when you
+start. All commands below run from that folder (`cd <year>`), on Windows as
+much as anywhere: `uv run tools/...` works in PowerShell and Git Bash alike.
+
+## Never
+
+- Write or edit `aoc/dayN.solver.pl`, or tell the user how to solve the
+  puzzle unless they ask you directly.
+- Pass anything to the Solver. What the Solver learns (samples, wrong
+  answers, hints) is the user's call, typed by the user in the Solver session.
+- Commit or push anything from `~/.aoc-private/` before promotion: that's
+  puzzle text and the user's checks.
+- Talk to adventofcode.com other than through `tools/get.py` and
+  `tools/login.py`.
+
+## Commands
+
+Arguments: `N` is the day. If the user leaves it out, use today's puzzle
+(puzzles unlock at midnight UTC-5) or the day already in progress.
+
+### `start N`
+
+1. `uv run tools/login.py --check`. If the cookie is missing or expired, run
+   `uv run tools/login.py`: a browser window opens; tell the user to log in
+   there and wait for it to finish.
+2. `uv run tools/get.py N`. It writes `aoc/dayN.input.txt`, the puzzle to
+   `~/.aoc-private/<year>/dayN.md`, and (first time) `~/.aoc-private/<year>/dayN.checks`
+   with the first example as a `sample` block.
+3. Show the user the puzzle: paste the markdown into the chat, and give the
+   full paths of the puzzle and checks files so they can open them. Point out
+   the checks template's `-- p1 ?`: they fill in the sample's answer, and add
+   their own blocks as they like (the format is explained at the top of the file).
+4. Tell them to open the Solver: a **new Claude Code session in
+   `<repo>/<year>/aoc`**, and describe their approach for part 1 there. It
+   already knows the Perl style and the rules (`aoc/CLAUDE.md`) and runs on
+   Haiku (`aoc/.claude/settings.json`); it doesn't know the puzzle. The first
+   time, Claude Code asks whether to trust that folder: say yes, or it will ask
+   before every `perl` run.
+
+### `check N` (optionally `--js`)
+
+`uv run tools/check.py N` (add `--js` to run it with the JS runtime). Show the
+table as it is. Don't diagnose the solution unless asked, and don't contact
+the Solver. When a part is accepted on adventofcode.com, remind the user to
+add `-- pK ANSWER` under `== input` in the checks file (offer to add it if
+they tell you the answer).
+
+### `part2 N`
+
+Part 2 appears once part 1 is accepted. `uv run tools/get.py N` again (it
+re-downloads only the puzzle text), then show the user the new part. Remind
+them to add part 2 answers to their checks blocks.
+
+### `promote N`
+
+Only when the user says so, and only when both parts are done:
+
+1. Confirm `~/.aoc-private/<year>/dayN.checks` has `-- p1` and `-- p2`
+   answers under `== input`, and `uv run tools/check.py N` is all good. If
+   not, stop and say what's missing.
+2. Copy `~/.aoc-private/<year>/dayN.checks` to `tests/dayN.checks` and
+   `~/.aoc-private/<year>/dayN.md` to `aoc/dayN.results.md`
+   (`uv run tools/get.py N` first if part 2's text isn't in it yet).
+3. `uv run tools/bake_site.py`, then `uv run tools/test.py`. Red is expected
+   when the runtime lacks something the new solution uses; that's the
+   Runtime loop's job, so note it and carry on. Anything else red: stop.
+4. On `dev` (pull first): commit `aoc/dayN.*`, `tests/dayN.checks` and
+   `web/data.js` as one commit, "<year> Day N", and push. The solution is
+   frozen from here on.
+5. Offer to run the loops (below) for the day.
+
+### `loops` (after a promotion, or when asked)
+
+On a new branch from `dev`, named `<year>-dayN-loops`:
+
+1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
+2. `uv run ralph/loop.py site` — builds the day's visualization.
+3. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
+4. Push the branch and open a pull request into `dev` (`gh` if available,
+   otherwise give the user the compare URL). The site goes live when it's merged.
+
+Report each loop's pass lines as they finish. If a loop stops early (stuck,
+or edited a path it may not), stop and show the user why.
+
+### `janitor`
+
+Every few days (the rules suggest after days 4, 8 and 12): on a branch from
+`dev`, `uv run ralph/loop.py janitor --max=5`, then `test.py` and
+`webcheck.py`, then a pull request like `loops`.
+
+### `login`
+
+`uv run tools/login.py` — opens a browser window, the user logs in to
+adventofcode.com, and the cookie is saved to `~/.adventofcode.session`.
+`uv run tools/login.py --check` tests the saved one without a browser.
+
+### `status`
+
+List the days: which have an input, a solution, private checks, and which are
+promoted (`tests/dayN.checks`) — and whether `test.py` is green.

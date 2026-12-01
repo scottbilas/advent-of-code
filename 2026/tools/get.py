@@ -17,9 +17,9 @@ Usage:
 
 The day defaults to today's puzzle (puzzles unlock at midnight UTC-5).
 
-Needs your adventofcode.com `session` cookie in ~/.adventofcode.session
-(browser dev tools -> cookies -> adventofcode.com -> session). It expires after
-about a month; a 400 or 500 reply means it's time to copy a fresh one.
+Needs your adventofcode.com `session` cookie in ~/.adventofcode.session.
+`uv run tools/login.py` gets it (you log in once in a browser window it opens);
+it expires after about a month, and a 400 or 500 reply means run it again.
 AoC asks automated tools to say who they are: set AOC_CONTACT (an email, say)
 to add it to the User-Agent.
 """
@@ -38,9 +38,9 @@ from markdownify import markdownify
 
 import aoclib
 
-YEAR = 2026
+YEAR = aoclib.YEAR
 COOKIE = Path.home() / ".adventofcode.session"
-AGENT = "github.com/scottbilas/advent-of-code/blob/dev/2026/tools/get.py"
+AGENT = f"github.com/scottbilas/advent-of-code/blob/dev/{YEAR}/tools/get.py"
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -50,7 +50,7 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(path: str) -> str:
-    cookie = COOKIE.read_text(encoding="utf-8").strip() if COOKIE.is_file() else sys.exit(f"no {COOKIE}")
+    cookie = COOKIE.read_text(encoding="utf-8").strip() if COOKIE.is_file() else sys.exit(f"no {COOKIE}: run uv run tools/login.py")
     contact = os.environ.get("AOC_CONTACT")
     req = urllib.request.Request(
         f"https://adventofcode.com/{YEAR}/day/{path}",
@@ -60,7 +60,7 @@ def fetch(path: str) -> str:
         with urllib.request.build_opener(NoRedirects).open(req, timeout=30) as r:
             return r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
-        hint = " (the session cookie has probably expired)" if e.code in (302, 400, 500) else ""
+        hint = " (the session cookie has probably expired: run uv run tools/login.py)" if e.code in (302, 400, 500) else ""
         sys.exit(f"{e.code} from adventofcode.com for day/{path}{hint}")
 
 

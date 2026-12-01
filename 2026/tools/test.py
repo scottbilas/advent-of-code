@@ -11,6 +11,12 @@ web/data.js must be fresh.
 
 Usage:
   test.py [<day>...]
+  test.py --last
+
+Options:
+  --last  Only the newest promoted day (plus runtime/t and data.js): the quick
+          check while working on a day. Run it without options for the full
+          regression.
 """
 
 import sys
@@ -76,7 +82,10 @@ def check_regressions() -> int:
 
 
 def main() -> int:
-    days = [int(d) for d in docopt(__doc__)["<day>"]] or aoclib.promoted_days()
+    args = docopt(__doc__)
+    days = [int(d) for d in args["<day>"]] or aoclib.promoted_days()
+    if args["--last"]:
+        days = days[-1:]
     bad = sum(check_day(d) for d in days) + check_regressions()
 
     if bake_site.build() != (bake_site.read(bake_site.OUT) or ""):

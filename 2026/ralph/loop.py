@@ -82,7 +82,7 @@ def main() -> int:
         if changed:
             subject = next((l for l in out.splitlines() if l.strip() and l.strip() != "DONE"), "changes")[:72]
             git("add", "-A", *may)
-            git("commit", "-q", "-m", f"2026 {role} (Ralph pass {n}): {subject}\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+            git("commit", "-q", "-m", f"{HERE.parent.name} {role} (Ralph pass {n}): {subject}\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
             idle = 0
         else:
             idle += 1

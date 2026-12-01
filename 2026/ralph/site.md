@@ -9,13 +9,13 @@ visualization contract.
 
 Each pass:
 
-1. Run `uv run tools/bake_site.py` (it refreshes `web/data.js`), then `uv run tools/webcheck.py`.
-2. Fix any page error that `webcheck` reports in `web/` first. Ignore failing
-   checks caused by the runtime (`unsupported …`): those are the Runtime
-   agent's job, and you skip that day for now.
-3. Otherwise, take the lowest promoted day (`tests/dayN.checks`) whose checks
-   pass but that has no `web/viz/dayN.js`. If there isn't one and `webcheck`
-   is clean, reply `DONE` alone on the last line and stop.
+1. Run `uv run tools/bake_site.py` (it refreshes `web/data.js`).
+2. Take the lowest promoted day (`tests/dayN.checks`) that has no
+   `web/viz/dayN.js` and whose `uv run tools/test.py N` is green (a red one
+   waits for the Runtime loop: skip it).
+3. If there's no such day, run the full regression once,
+   `uv run tools/webcheck.py` with no days. Fix any page error it reports in
+   `web/`, as one pass. If it's clean, reply `DONE` alone on the last line and stop.
 4. Read that day's puzzle (`aoc/dayN.results.md`) and solution
    (`aoc/dayN.solver.pl`). Design a visualization that shows how **this
    solution** works: the data it builds and the answer accumulating. Drive it
