@@ -185,7 +185,7 @@ def check_line_days(year, lang, solver_path, command, cwd):
 
 def go_days(year):
     folder = ROOT / str(year)
-    result, _ = run(['go', 'test', '-count=1', '-json', './aoc/...'], folder)
+    result, _ = run(['go', 'test', '-count=1', '-p=1', '-json', './aoc/...'], folder)  # one day at a time, for timing
     tests = {}  # (day, part) -> [passed, ms]
     for line in result.stdout.splitlines():
         try:
@@ -209,7 +209,8 @@ def go_days(year):
 def csharp_days(year, project):
     """C# day fixtures (class DayN): Part1/Part2 tests count for that part, Problem/Main for both."""
     with tempfile.TemporaryDirectory() as tmp:
-        run(['dotnet', 'test', project, '--logger', 'trx;LogFileName=r.trx', '--results-directory', tmp],
+        run(['dotnet', 'test', project, '--logger', 'trx;LogFileName=r.trx', '--results-directory', tmp,
+             '--', 'NUnit.NumberOfTestWorkers=0'],  # one test at a time, for timing
             ROOT / str(year), DOTNET_ENV)
         trx = Path(tmp) / 'r.trx'
         if not trx.exists():
