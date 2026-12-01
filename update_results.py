@@ -186,7 +186,7 @@ def check_line_days(year, lang, solver_path, command, cwd):
 def go_days(year):
     folder = ROOT / str(year)
     result, _ = run(['go', 'test', '-count=1', '-p=1', '-json', './aoc/...'], folder)  # one day at a time, for timing
-    tests = {}  # (day, part) -> [passed, ms]
+    tests, ms = {}, {}  # (day, part) -> {test: passed, or None if it never finished}; (day, part) -> ms
     for line in result.stdout.splitlines():
         try:
             ev = json.loads(line)
@@ -196,25 +196,29 @@ def go_days(year):
         p = re.match(r'^Test_Part(\d)', ev.get('Test') or '')
         if not d or not p or '/' in ev['Test']:
             continue
-        t = tests.setdefault((int(d[1]), int(p[1])), [True, 0.0])
+        key = int(d[1]), int(p[1])
+        t = tests.setdefault(key, {})
         if ev['Action'] in ('pass', 'fail'):
-            t[0] = t[0] and ev['Action'] == 'pass'
-            t[1] += ev['Elapsed'] * 1000
+            t[ev['Test']] = ev['Action'] == 'pass'
+            ms[key] = ms.get(key, 0.0) + ev['Elapsed'] * 1000
+        else:
+            t.setdefault(ev['Test'], None)
     for day in range(1, day_count(year) + 1):
-        ran = [tests.get((day, p)) for p in range(1, part_count(year, day) + 1)]
-        parts = ['missing' if t is None else 'correct' if t[0] else 'fail' for t in ran]
-        yield entry(year, day, 'go' if any(ran) else None, sum(t[1] for t in ran if t) if any(ran) else None, parts)
+        keys = [(day, p) for p in range(1, part_count(year, day) + 1)]
+        parts = ['missing' if k not in tests else 'correct' if all(tests[k].values()) else 'fail' for k in keys]
+        ran = any(k in tests for k in keys)
+        yield entry(year, day, 'go' if ran else None, sum(ms.get(k, 0.0) for k in keys) if ran else None, parts)
 
 
 def csharp_days(year, project):
     """C# day fixtures (class DayN): Part1/Part2 tests count for that part, Problem/Main for both."""
     with tempfile.TemporaryDirectory() as tmp:
-        run(['dotnet', 'test', project, '--logger', 'trx;LogFileName=r.trx', '--results-directory', tmp,
-             '--', 'NUnit.NumberOfTestWorkers=0'],  # one test at a time, for timing
-            ROOT / str(year), DOTNET_ENV)
+        result, _ = run(['dotnet', 'test', project, '--logger', 'trx;LogFileName=r.trx', '--results-directory', tmp,
+                         '--', 'NUnit.NumberOfTestWorkers=0'],  # one test at a time, for timing
+                        ROOT / str(year), DOTNET_ENV)
         trx = Path(tmp) / 'r.trx'
-        if not trx.exists():
-            return
+        if not trx.exists():  # rather than keep the previous results as if they still held
+            raise RuntimeError(f'{year}: dotnet test {project} wrote no results\n{result.stdout[-2000:]}{result.stderr[-2000:]}')
         ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
         tree = ET.parse(trx).getroot()
     classes = {u.get('id'): u.find('t:TestMethod', ns).get('className') for u in tree.iterfind('.//t:UnitTest', ns)}
@@ -278,11 +282,9 @@ def linqpad_days(year, scripts_for, results_for):
             expected = answers(results_for(script))
             first = int(m[1]) if (m := re.search(r'-(\d)\.linq$', script.name)) else 1
             output, ms = lprun(script)
-            ok = True
-            for i, answer in enumerate(expected):
-                ok = ok and i < len(output) and output[i] == answer  # answers come out in part order
+            for i, answer in enumerate(expected):  # answers come out in part order
                 if first - 1 + i < len(parts):
-                    parts[first - 1 + i] = 'correct' if ok else 'fail'
+                    parts[first - 1 + i] = 'correct' if i < len(output) and output[i] == answer else 'fail'
             total += ms
             recorded += len(expected)
         yield entry(year, day, 'c#-lp', total, parts, unrecorded(year, day, recorded, parts))
@@ -306,6 +308,11 @@ def linqpad_2025_days(year):
 
 
 def linq_2017_2019(year):
+    # the queries reference libaoc's built DLLs
+    result, _ = run(['dotnet', 'build', 'libaoc'], ROOT / str(year), DOTNET_ENV)
+    if result.returncode != 0:
+        raise RuntimeError(f'{year}: building libaoc failed\n{result.stdout[-2000:]}')
+
     def scripts(day):
         folder = ROOT / str(year) / 'aoc' / f'day{day}'
         if not folder.exists():
