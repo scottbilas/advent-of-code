@@ -1,6 +1,5 @@
-// Runs each aoc/dayN.solver.ts (like test.ps1) as a test. The solvers check their own answers;
-// utils.check fails the run on a wrong one, so a day passes if its solver exits cleanly.
-// Run with: npm test   (slow days only with AOC_SLOW=1)
+// Runs each aoc/dayN.solver.ts (like test.ps1) as a test. utils.check fails the run on a wrong answer,
+// so a day passes if its solver exits cleanly. Slow days run only with AOC_SLOW=1.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -11,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const root = dirname(fileURLToPath(import.meta.url))
 
-// known to fail because of the solver itself (see TESTING.md); these must keep failing
+// fail because of the solver itself; these must keep failing, so a fix gets noticed
 const knownFailures = {
     10: 'part 2 checks against a placeholder 0; the answer is read off rendered letters',
     17: 'calls utils.parseBlocks(text, true), but parseBlocks takes one argument',

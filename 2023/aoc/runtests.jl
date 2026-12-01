@@ -1,8 +1,6 @@
-# Runs each dayN.solver.jl in its own julia process, one testset per day. The solvers check their own
-# answers; utils.jl's check() fails the run on a wrong one, so a day passes if it exits cleanly.
-#
-# Run with: julia --project=. runtests.jl   (from this directory)
-# Slow days run only with AOC_SLOW set; in-progress days (no answers in their results file) are skipped.
+# Runs each dayN.solver.jl as a test, in its own process (they define globals). utils.jl's check() fails
+# the run on a wrong answer, so a day passes if it exits cleanly. Slow days run only with AOC_SLOW set.
+# Usage: julia --project=. runtests.jl
 
 using Test
 

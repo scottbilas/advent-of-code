@@ -1,11 +1,5 @@
-"""Test harness: executes each aoc/dayN.solver.ipynb and fails if any cell raises.
-
-The notebooks check their own sample and puzzle answers (check/check1/check2 in
-utils.py assert), so a clean run means the day passes. Like render.ps1, days
-with an empty results file are skipped as in-progress.
-
-Run with: python -m pytest  (from this directory)
-"""
+"""Runs each aoc/dayN.solver.ipynb as a test. The notebooks assert their own answers (utils.check*),
+so a day passes if no cell raises. Like render.ps1, days with an empty results file are skipped."""
 
 import re
 from pathlib import Path
@@ -22,8 +16,7 @@ NOTEBOOKS = sorted(
     key=lambda p: int(re.match(r'day(\d+)', p.name).group(1)))
 
 
-# Days known to fail for reasons in the notebook itself (left untouched on purpose).
-# strict=True: if one starts passing, the test fails so the entry gets removed.
+# Fail because of the notebook itself. strict: if one starts passing, the test fails so the entry gets removed.
 KNOWN_FAILURES = {
     'day19': 'work in progress: a bare "SOLUTION2:" line in a code cell is a SyntaxError, '
              'and getMarkdown is called with 2 args but utils.getMarkdown takes 1',

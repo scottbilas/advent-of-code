@@ -14,7 +14,7 @@ export function check(name, solver, expected) {
     const result = solver()
     const end = new Date().getTime()
 
-    if (isDeepStrictEqual(result, expected)) { // deep, so arrays (e.g. day 10 part 2) compare by value
+    if (isDeepStrictEqual(result, expected)) { // so array answers compare by value
         console.log(`√ ${name} (${prettyMs(end - start)})`)
     }
     else {

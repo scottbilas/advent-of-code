@@ -1,8 +1,5 @@
-"""Test harness: runs each dayN/dayN.solver.py and fails if it exits non-zero.
-
-The solvers check their own sample and puzzle answers with asserts, so a clean
-exit means the day passes. Run with: python -m pytest  (from this directory)
-"""
+"""Runs each dayN/dayN.solver.py as a test. The solvers assert their own answers, so a day passes if
+its solver exits cleanly."""
 
 import os
 import re
@@ -13,21 +10,20 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent
-TIMEOUT = 2 * 60 * 60  # seconds per day (generous, for AOC_SLOW runs)
+TIMEOUT = 2 * 60 * 60  # generous, for AOC_SLOW runs
 
 DAYS = sorted(
     (p for p in ROOT.glob('day*') if p.is_dir()),
     key=lambda p: int(re.sub(r'\D', '', p.name)))
 
 
-# Days known to fail for reasons in the solver itself (left untouched on purpose).
-# strict=True: if one starts passing, the test fails so the entry gets removed.
+# Fail because of the solver itself. strict: if one starts passing, the test fails so the entry gets removed.
 KNOWN_FAILURES = {
     'day19': 'part 2 unfinished: asserts on solve2, which is never defined',
 }
 
 
-# Days too slow to run by default (see TESTING.md). Set AOC_SLOW=1 to include them.
+# run only with AOC_SLOW=1
 SLOW = {
     'day11': '>45 min (never seen to finish)',
 }

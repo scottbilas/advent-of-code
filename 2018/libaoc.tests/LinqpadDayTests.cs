@@ -11,7 +11,6 @@ namespace AllDays
 {
     class LinqpadTests
     {
-        // lprun is LINQPad's command-line runner (Windows only)
         static readonly bool s_HasLprun = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Any(dir => File.Exists(Path.Combine(dir, "lprun.exe")) || File.Exists(Path.Combine(dir, "lprun")));
 

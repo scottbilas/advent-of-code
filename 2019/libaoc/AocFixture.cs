@@ -17,7 +17,7 @@ namespace Aoc2019
 
         public string[] ExtractResults(int day = 0)
         {
-            var dayName = day == 0 ? DayName.ToLower() : $"day{day}"; // day folders/files are lowercase
+            var dayName = day == 0 ? DayName.ToLower() : $"day{day}";
 
             return Regex
                 .Matches(

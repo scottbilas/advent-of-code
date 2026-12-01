@@ -57,14 +57,13 @@ def solve2(cx, cy, instrs):
     img = Image.frombytes('L', (cx, cy), bytes(
         (255 if grid[y][x] == '.' else 0) for y in range(cy) for x in range(cx)))
 
-    # tesseract also needs bigger text and a border. scaling up with hard pixel edges and then
-    # blurring reads much more reliably than a straight bicubic resize (which read Z as 2 on
-    # tesseract 5); this sits in the middle of a range of scale/border settings that all work.
+    # tesseract also needs bigger text and a border. upscaling with hard edges then blurring reads
+    # reliably, where a plain bicubic resize read Z as 2 on tesseract 5; these values sit in the
+    # middle of a range of scale/border settings that all work
     scale = 10
     img = img.resize((cx * scale, cy * scale), Image.NEAREST).filter(ImageFilter.GaussianBlur(scale / 3))
     img = ImageOps.expand(img, 20, 255)
 
-    # one word, capital letters only
     return pytesseract.image_to_string(img, config='--psm 8 -c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ').strip()
 
 s2 = solve2(50, 6, getinput())

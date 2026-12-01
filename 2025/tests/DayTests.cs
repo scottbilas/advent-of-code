@@ -7,9 +7,7 @@ using NUnit.Framework;
 
 namespace Aoc2025
 {
-    // Runs each aoc/dayN.solver.linq with lprun (LINQPad's command-line runner, Windows only). The
-    // solvers check their own answers (lib.linq's Check() throws on a mismatch), so a day passes if it
-    // runs without an exception.
+    // lib.linq's Check() throws on a wrong answer, so a day passes if it runs without an exception
     class DayTests
     {
         static string AocDir([CallerFilePath] string path = null) =>
