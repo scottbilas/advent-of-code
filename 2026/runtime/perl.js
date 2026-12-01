@@ -434,19 +434,12 @@ class Interp {
 
   block(b) { for (const s of b.body) this.statement(s); }
 
-  // Value of the last statement (sort comparators, later subs).
-  blockValue(b) {
-    let v;
-    for (const s of b.body) v = s.type === 'expr' ? this.scalar(s.expr) : this.statement(s);
-    return v;
-  }
-
-  // Same, in list context (map blocks).
-  blockList(b) {
-    let v = [];
+  // Value of the last statement: a list for map blocks, a scalar for sort comparators.
+  blockValue(b, inList) {
+    let v = inList ? [] : undefined;
     for (const s of b.body) {
-      if (s.type === 'expr') v = this.list(s.expr);
-      else { this.statement(s); v = []; }
+      if (s.type === 'expr') v = inList ? this.list(s.expr) : this.scalar(s.expr);
+      else { this.statement(s); v = inList ? [] : undefined; }
     }
     return v;
   }
@@ -711,7 +704,7 @@ class Interp {
         const items = n.args.flatMap(a => this.list(a));
         const saved = this.scalars.get('_');
         const out = [];
-        for (const v of items) { this.setScalar('_', v); out.push(...this.blockList(n.cmp)); }
+        for (const v of items) { this.setScalar('_', v); out.push(...this.blockValue(n.cmp, true)); }
         this.scalars.set('_', saved);
         return ctx === 'list' ? out : out.length;
       }
