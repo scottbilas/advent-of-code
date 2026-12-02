@@ -159,9 +159,13 @@ or edited a path it may not), stop and show the user why.
 
 ### `janitor`
 
-Every few days (the rules suggest after days 4, 8 and 12): on a branch
-`<year>-janitor-N` from `origin/dev`, `uv run ralph/loop.py janitor --max=5`,
-then `test.py` and `webcheck.py`, then push and open a draft PR into `dev`.
+Every few days (the rules suggest after days 4, 8 and 12), in a worktree of
+its own, never the day's (switching that one's branch would pull unmerged day
+work out from under the Solver): `git fetch origin dev`, then
+`git worktree add .claude/worktrees/<year>-janitor-N -b <year>-janitor-N origin/dev`
+from the main checkout and `EnterWorktree` with its `path`. There,
+`uv run ralph/loop.py janitor --max=5`, then `test.py` and `webcheck.py`, then
+push and open a draft PR into `dev`.
 
 ### `login`
 
