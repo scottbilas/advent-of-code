@@ -9,5 +9,6 @@ temp
 **/.vscode/settings.json
 __pycache__
 
-# Data pasted to the 2026 Solver while solving; scratch.
+# The 2026 Solver saves data pasted into its chat as dayN.sample.txt so it can run on it: scratch.
+# Only 2026: older years commit their samples under the same name.
 /2026/aoc/*.sample.txt
