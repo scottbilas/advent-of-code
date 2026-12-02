@@ -5,12 +5,12 @@ description = ""
 authors = ["Scott Bilas"]
 
 [tool.poetry.dependencies]
-python = "^3.8"
+python = ">=3.11,<4.0"
 pipe = "^1.6.0"
-Pillow = "*" # 7 series had vulnerabilities according to github
+Pillow = ">=13"
 pytesseract = "^0.3.2"
 iteration_utilities = "^0.10.1"
 
 [tool.poetry.dev-dependencies]
-pudb = "^2019.2"
-pytest = "*"
+pudb = ">=2026.1"
+pytest = ">=9.0.3"
