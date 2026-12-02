@@ -52,14 +52,16 @@ I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
    Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in.
 3. **Promote** (`/aoc promote N`, only when I say). My checks go to
    `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site
-   data is rebaked, `update_results.py` redraws the results grid, and it's one
-   commit on `dev` (made on the day's branch and pushed to `dev`): "2026 Day N". Until the
-   runtime catches up, the site shows that day's `unsupported …` error, which
-   is fine. From then on the solution is **frozen**.
-4. **Loops** (`/aoc loops`). On a branch: the Runtime loop fixes the
+   data is rebaked, `update_results.py` redraws the results grid, and it's
+   committed on the day's branch, `2026-dayN`, with a draft pull request into
+   `dev` ("2026 Day N"). From then on the solution is **frozen**.
+4. **Loops** (`/aoc loops`). On the same branch: the Runtime loop fixes the
    interpreter until day N and every earlier day pass, then the Site loop adds
-   the day's visualization. A pull request into `dev`; merging it deploys.
-5. **Janitor** (`/aoc janitor`, occasionally). Cleans up, same way.
+   the day's visualization. They push to the day's pull request; I squash-merge
+   it, which deploys. If I merge before the runtime catches up, the site shows
+   that day's `unsupported …` error, which is fine.
+5. **Janitor** (`/aoc janitor`, occasionally). Cleans up on its own branch and
+   pull request.
 
 Days can lag behind on the site. Solving never waits for the loops.
 
@@ -253,9 +255,10 @@ prints the result.
 ## Git
 
 - "main" always means the default branch, which is currently `dev`.
-- Promote commits land on `dev`.
+- Each day is one branch, `2026-dayN`, and one pull request into `dev`,
+  squash-merged: promotion and loops commit to it, as many commits as it takes.
 - Cloud agents work on their own branches. I merge them into `dev`.
-- Branches get sensible names (`2026`, `runtime-dayN`, …), not generated ones.
+- Branches get sensible names (`2026-dayN`, `2026-janitor-N`, …), not generated ones.
 
 ## Hard lines
 
