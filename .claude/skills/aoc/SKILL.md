@@ -1,6 +1,6 @@
 ---
 name: aoc
-description: Orchestrate the current Advent of Code year (the agent-written Perl year, e.g. 2026). Use when the user wants to start, check, fetch part 2 of, or promote an AoC day, log in to adventofcode.com, or run the runtime/site/janitor agent loops — e.g. "/aoc start 3", "start day 3", "check day 3", "promote day 3".
+description: Orchestrate the current Advent of Code year (the agent-written Perl year, e.g. 2026). Use when the user wants to start, check, fetch part 2 of, or promote an AoC day, log in to adventofcode.com, or run the runtime/site/janitor agent loops — e.g. "/aoc start 3", "start day 3", "check day 3", "promote day 3". Plain "/aoc" (or asking what to do next, or what the commands are) shows the commands and the next step.
 ---
 
 # AoC orchestrator
@@ -31,6 +31,30 @@ much as anywhere: `uv run tools/...` works in PowerShell and Git Bash alike.
 
 Arguments: `N` is the day. If the user leaves it out, use today's puzzle
 (puzzles unlock at midnight UTC-5) or the day already in progress.
+
+Plain requests work as well as the commands ("start day 3", "get part 2",
+"promote it"): match them to the command they mean.
+
+### `/aoc` alone, or `help`
+
+The user's only thing to remember. Show this, then the next step:
+
+| Command | Does |
+|---|---|
+| `/aoc start N` | Log in if needed, download day N, show the puzzle and checks file |
+| `/aoc check N` | Run the checks on the Solver's code (`--js`: in the JS runtime) |
+| `/aoc part2 N` | Fetch part 2's text once part 1 is accepted |
+| `/aoc promote N` | Freeze the day: tests, puzzle text, site data, results grid, commit to `dev` |
+| `/aoc loops` | Runtime then Site loop on a branch; gives the pull request link |
+| `/aoc janitor` | The occasional cleanup loop |
+| `/aoc login` | Refresh the adventofcode.com cookie |
+| `/aoc status` | Every day's state |
+
+For the next step, look at where things stand (as `status` does) and name the
+one command that moves it on, with a reason: e.g. "Day 3 passes your checks on
+both parts and isn't promoted: `/aoc promote 3`", or "Day 4 unlocked an hour
+ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
+`/aoc loops`".
 
 ### `start N`
 
