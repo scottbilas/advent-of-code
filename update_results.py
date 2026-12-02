@@ -20,6 +20,7 @@ Slow days run only with AOC_SLOW=1, and a year whose toolchain isn't available (
 Windows only) is skipped; either way, the previous results are kept.
 """
 
+import hashlib
 import html
 import importlib.util
 import json
@@ -413,6 +414,13 @@ STAR = '#e3b341'
 # no background: each theme's text and outline colours suit GitHub's page colour for it
 THEMES = {'light': {'text': '#1f2328', 'muted': '#656d76', 'empty': '#848d97'},
           'dark': {'text': '#e6edf3', 'muted': '#8d96a0', 'empty': '#656d76'}}
+# drawing uses these placeholders; each image picks its theme's colours with a media query, so the README
+# needs no <picture> per image
+THEME = {k: f'@{k}' for k in THEMES['light']}
+THEME_STYLE = '<style>svg{%s}@media (prefers-color-scheme:dark){svg{%s}}</style>' % tuple(
+    ''.join(f'--{k}:{v};' for k, v in THEMES[n].items()) for n in ('light', 'dark'))
+GRID = ROOT / 'results'
+CW, CH, GAP, LEFT, TOP, MARK = 20, 24, 3, 56, 34, 10  # day width and height, gap, label widths, summary mark size
 FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
@@ -468,38 +476,54 @@ def summary_mark(entries, x, y, w, h, t):
     return f'<rect x="{x:g}" y="{cy - 1:g}" width="{w:g}" height="2" rx="1" fill="{t["empty"]}"/>'
 
 
-def results_svg(years, data, langs, t):
-    """Years down, days across; each day is split into one box per puzzle part. Each year and each day across
-    years also gets a summary mark between its label and the grid."""
-    cw, ch, gap, left, top, mark = 20, 24, 3, 56, 34, 10
-    days = max(day_count(y) for y in years)
-    right = left + days * (cw + gap)
-    out = []
-    for d in range(1, days + 1):
-        x = left + (d - 1) * (cw + gap)
-        out.append(svg_text(x + cw / 2, 12, d, t['muted'], 9.5, text_anchor='middle'))
-        out.append(summary_mark([data[y][d] for y in years if d in data[y]], x + 2, 18, cw - 4, mark, t))
-    for row, y in enumerate(years):
-        top_y = top + row * (ch + gap)
-        out.append(svg_text(left - mark - 10, top_y + ch / 2 + 4, y, t['text'], 11, text_anchor='end', font_weight=600))
-        out.append(summary_mark(list(data[y].values()), left - mark - 5, top_y + 2, mark, ch - 4, t))
-        for day, e in data[y].items():
-            x = left + (day - 1) * (cw + gap)
-            if all(p == 'missing' for p in e['parts']):
-                out.append(part_box('missing', x, top_y, cw, ch, None, t))
-                continue
-            n = len(e['parts'])
-            w = (cw - (n - 1) * 1.5) / n
-            out += [part_box(p, x + i * (w + 1.5), top_y, w, ch, e['ms'], t) for i, p in enumerate(e['parts'])]
-            if e['lang'] and e['lang'] != langs[y]:
-                out.append(lang_marker(x, top_y, cw, ch, e['lang'], t))
-        parts = [p for e in data[y].values() for p in e['parts']]
-        out.append(svg_text(right + 6, top_y + ch / 2 + 4,
-                        f'<tspan font-weight="700">{parts.count("correct")}</tspan>'
-                        f'<tspan fill="{t["muted"]}" font-size="9">/{len(parts)}</tspan>', t['text'], 11))
-        out.append(svg_text(right + 50, top_y + ch / 2 + 4, langs[y], t['muted']))
+def grid_image(body, w, h, alt, href=None):
+    """Writes one piece of the grid and returns its HTML. GitHub won't follow links inside an image, so the grid
+    is a run of linked images.
 
-    y = top + len(years) * (ch + gap) + 12
+    Files are named by a hash of their content rather than by year and day: most days look like others (e.g. every
+    2020 day under 10ms), so sharing files keeps it to ~70 instead of ~300, and a changed picture gets a new URL
+    that no cache can serve stale. readme() clears the folder first, so unused ones go."""
+    body = re.sub(r'(fill|stroke)="@(\w+)"', r'style="\1:var(--\2)"', body)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:g}" height="{h:g}" viewBox="0 0 {w:g} {h:g}" '
+           f'font-family="{FONT}">{THEME_STYLE}{body}</svg>\n')
+    name = hashlib.sha1(svg.encode()).hexdigest()[:10] + '.svg'
+    (GRID / name).write_text(svg, encoding='utf-8', newline='\n')
+    alt = html.escape(alt)
+    # align=top: no gap under each row for text descenders
+    tag = f'<img src="{GRID.name}/{name}" alt="{alt}" title="{alt}" align="top">'
+    return f'<a href="{href}">{tag}</a>' if href else tag
+
+
+def solver_link(year, day):
+    """The day's solver, or its folder if it has several files (2018's split days, 2020's Go packages)."""
+    aoc = ROOT / str(year) / 'aoc'
+    found = sorted(aoc.glob(f'day{day}.solver.*'))
+    for folder in (aoc / f'day{day}', aoc / f'day{day:02}'):
+        if not found and folder.is_dir():
+            solvers = [f for f in folder.iterdir() if '.solver.' in f.name or f.suffix == '.linq']
+            found = solvers if len(solvers) == 1 else [folder]
+    return found[0].relative_to(ROOT).as_posix() if found else None
+
+
+def day_image(year, day, e, lang):
+    t = THEME
+    note = f' - {e["note"]}' if e.get('note') else ''
+    if all(p == 'missing' for p in e['parts']):
+        return grid_image(part_box('missing', 0, 0, CW, CH, None, t), CW + GAP, CH + GAP, f'{year} day {day}: not solved{note}')
+    n = len(e['parts'])
+    w = (CW - (n - 1) * 1.5) / n
+    body = ''.join(part_box(p, i * (w + 1.5), 0, w, CH, e['ms'], t) for i, p in enumerate(e['parts']))
+    other = e['lang'] and e['lang'] != lang
+    if other:
+        body += lang_marker(0, 0, CW, CH, e['lang'], t)
+    alt = (f'{year} day {day}: {" | ".join(e["parts"])}' + (f', {e["ms"]} ms' if e['ms'] is not None else '') +
+           (f' ({e["lang"]})' if other else '') + note)
+    return grid_image(body, CW + GAP, CH + GAP, alt, solver_link(year, day))
+
+
+def legend_image(width):
+    t = THEME
+    out, y = [], 6
     out.append(svg_text(4, y + 10, 'Each day is split into part 1 | part 2, coloured by run time when correct:', t['muted']))
     x = 380
     for (_, label), fill in zip(TIME_STEPS, TIME_FILLS):
@@ -519,9 +543,33 @@ def results_svg(years, data, langs, t):
         out.append(summary_mark(entries, x, y, 6, 12, t) if i else summary_mark(entries, x - 1, y, 8, 12, t))
         out.append(svg_text(x + 12, y + 10, label, t['text']))
         x += 30 + 5.5 * len(label)
-    width, height = right + 100, y + 18
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
-            f'font-family="{FONT}">{"".join(out)}</svg>\n')
+    return grid_image(''.join(out), width, y + 18, 'Legend')
+
+
+def results_html(years, data, langs):
+    """Years down, days across; each day is split into one box per puzzle part and links to its solver. Each year
+    and each day across years also gets a summary mark between its label and the grid."""
+    t = THEME
+    days = max(day_count(y) for y in years)
+    rows = [grid_image('', LEFT, TOP, '') + ''.join(
+        grid_image(svg_text(CW / 2, 12, d, t['muted'], 9.5, text_anchor='middle') +
+                   summary_mark([data[y][d] for y in years if d in data[y]], 2, 18, CW - 4, MARK, t),
+                   CW + GAP, TOP, f'Day {d}')
+        for d in range(1, days + 1))]
+    for y in years:
+        row = [grid_image(svg_text(LEFT - MARK - 10, CH / 2 + 4, y, t['text'], 11, text_anchor='end', font_weight=600) +
+                          summary_mark(list(data[y].values()), LEFT - MARK - 5, 2, MARK, CH - 4, t),
+                          LEFT, CH + GAP, str(y), str(y))]
+        row += [day_image(y, d, data[y][d], langs[y]) if d in data[y] else grid_image('', CW + GAP, CH + GAP, '')
+                for d in range(1, days + 1)]
+        parts = [p for e in data[y].values() for p in e['parts']]
+        row.append(grid_image(svg_text(6, CH / 2 + 4, f'<tspan font-weight="700">{parts.count("correct")}</tspan>'
+                                       f'<tspan fill="{t["muted"]}" font-size="9">/{len(parts)}</tspan>', t['text'], 11) +
+                              svg_text(50, CH / 2 + 4, langs[y], t['muted']),
+                              100, CH + GAP, f'{y}: {parts.count("correct")}/{len(parts)} parts solved, mostly {langs[y]}'))
+        rows.append(''.join(row))
+    rows.append(legend_image(LEFT + days * (CW + GAP) + 100))
+    return '<p>\n' + '<br>\n'.join(rows) + '\n</p>'
 
 
 def readme():
@@ -531,15 +579,13 @@ def readme():
     for y in years:
         ls = [e['lang'] for e in data[y].values() if e['lang']]
         langs[y] = max(set(ls), key=ls.count) if ls else ''
-    for name, theme in THEMES.items():
-        (ROOT / f'results-{name}.svg').write_text(results_svg(years, data, langs, theme), encoding='utf-8', newline='\n')
+    shutil.rmtree(GRID, ignore_errors=True)
+    GRID.mkdir()
 
     block = '\n'.join([
         BEGIN, '', '## Results', '',
-        '<picture>',
-        '  <source media="(prefers-color-scheme: dark)" srcset="results-dark.svg">',
-        '  <img alt="Grid of each year\'s puzzle results by day, coloured by run time" src="results-light.svg">',
-        '</picture>', '',
+        results_html(years, data, langs), '',
+        '- **Days** link to their solvers; hover for the details.',
         "- **Language:** each year's main one is on the right (`c#-lp` = C# in LINQPad, `py-nb` = Jupyter).",
         "- **Time:** how long the day's run took, including the runtime's startup (test durations for Go and C#). "
         'Wrong answers in Go and LINQPad show as crashes.',
