@@ -8,3 +8,6 @@ temp
 **/*.unity/Library
 **/.vscode/settings.json
 __pycache__
+
+# Data pasted to the 2026 Solver while solving; scratch.
+/2026/aoc/*.sample.txt
