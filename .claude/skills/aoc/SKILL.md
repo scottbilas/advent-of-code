@@ -88,9 +88,12 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
    `prompt` or `background`. It already knows the Perl style and the rules from
    `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
 4. While it starts, open the puzzle for the user to read: `show_pane` with
-   `pane` "file" and the puzzle's path. If the app won't open a file outside
-   the session's folders, open it in its default app instead
-   (`Invoke-Item` on Windows, `open` on macOS, `xdg-open` on Linux).
+   `pane` "file" and the puzzle's path. The Files pane only opens files in the
+   session's folders, and `permissions.allow` in settings doesn't make
+   `~/.aoc-private` one, so first add it with `request_directory` (the absolute
+   path of `~/.aoc-private/<year>`). Only if that's refused, open the puzzle in
+   its default app instead (`Invoke-Item` on Windows, `open` on macOS,
+   `xdg-open` on Linux).
 5. Give the full paths of the puzzle and checks files. Point out the checks
    template's `-- p1 ?`: they fill in the sample's answer, and add their own
    blocks as they like (the format is explained at the top of the file).
