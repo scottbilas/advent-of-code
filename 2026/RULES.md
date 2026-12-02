@@ -8,7 +8,8 @@ why. Don't just drift away from it.
 
 - **I solve every puzzle.** AI writes all the code.
 - AI never sees a puzzle statement, sample answers or my checks until I've
-  solved both parts.
+  solved both parts. The one exception is the Extractor, which copies the
+  puzzle's examples into my checks and tells no one what they are.
 - Solutions are written in **Perl**.
 - The **web harness** runs every solved day in the browser, using a **Perl
   interpreter written in JavaScript**. The AI builds that interpreter one
@@ -26,6 +27,7 @@ hosted.
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
 | **Orchestrator** | Claude Code session started in the main checkout, which moves into the day's worktree (`.claude/worktrees/2026-dayN`, branch `2026-dayN`), following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
 | **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Extractor** | One-shot subagent of the orchestrator (Sonnet, medium effort), run by `start` and `part2` | Copies the puzzle's examples and the answers it states into my checks file, then reports "done" and the block names | Reports inputs or answers; touches answers I filled in; talks to the Solver |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the orchestrator | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
 | **Janitor** | Ralph loop (`janitor`), every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
@@ -44,12 +46,13 @@ I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
    (`tools/login.py`, which opens a browser window for me if the cookie has
    expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the
    puzzle text into my private folder as `~/.aoc-private/2026/dayN.md`, never
-   into the repo, and the first time a starter `dayN.checks` there from the
-   puzzle's first example. It shows me the puzzle and starts the Solver
-   session ("2026 Day N Solver") in the worktree's `aoc/`.
+   into the repo, and the first time a starter `dayN.checks` there. It shows me
+   the puzzle, then the Extractor adds the puzzle's examples to my checks, and
+   it starts the Solver session ("2026 Day N Solver") in the worktree's `aoc/`.
 2. **Solve.** I describe the approach in the Solver session, and it writes
    `aoc/dayN.solver.pl`. `/aoc check N` runs my checks; I pass on to the
-   Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in.
+   Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in, and the Extractor
+   adds part 2's examples and answers.
 3. **Promote** (`/aoc promote N`, only when I say). My checks go to
    `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site
    data is rebaked, `update_results.py` redraws the results grid, and it's
@@ -264,7 +267,8 @@ prints the result.
 ## Hard lines
 
 1. No agent reads a puzzle statement, sample answers or my checks before
-   promotion.
+   promotion, except the Extractor, which writes only to my checks file and
+   reports nothing of their contents.
 2. Nothing talks to adventofcode.com except `get.py`, run on my machine (by me,
    or by the orchestrator when I ask it to). No agent browses the site.
 3. After promotion, the solution and its checks don't change. The runtime has
