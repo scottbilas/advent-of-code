@@ -396,7 +396,8 @@ def update(year):
             continue
         for e in producer():
             by_day[e['day']] = e
-            print(f'{year} day {e["day"]:2}: {" ".join(e["parts"])} {e["ms"]}ms')
+            ms = '' if e['ms'] is None else f' {e["ms"]}ms'
+            print(f'{year} day {e["day"]:2}: {" ".join(e["parts"])}{ms}')
     # slow days that weren't run keep their last result, if they have one
     for day, length in slow.items():
         if not RUN_SLOW and (by_day.get(day) or {}).get('ms') is None:

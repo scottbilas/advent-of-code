@@ -6,6 +6,10 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Prefer the smallest fix. Before writing infrastructure, ask whether the need is real (e.g. make a check
   helper fail loudly rather than parse its output; LINQPad solvers run with `lprun` on Windows, not an
   emulator).
+- No byte order marks in any file. `.githooks/pre-commit` rejects them; enable it per clone with
+  `git config core.hooksPath .githooks`.
+- Generated `*.gen.cs` files come from their `.tt` template: edit the template and regenerate with
+  `t4 <name>.tt` (`dotnet tool install -g dotnet-t4`), never the output.
 - Comments only for surprising things and motivations. Never restate the code.
 - Remove dead code and leftovers when the design changes.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are

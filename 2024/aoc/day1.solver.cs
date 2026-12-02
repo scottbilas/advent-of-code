@@ -1,4 +1,4 @@
-﻿class Day1 : Fixture
+class Day1 : Fixture
 {
     int Solve1(string input) => Enumerable
         .Zip(Parse(input, 1).Ordered(), Parse(input, 2).Ordered()).Sum(v => Math.Abs(v.First - v.Second));

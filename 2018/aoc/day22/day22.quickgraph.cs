@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using Aoc2018;
 using QuickGraph;
 using QuickGraph.Algorithms;
