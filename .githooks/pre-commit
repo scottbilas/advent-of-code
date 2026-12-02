@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Byte order marks are banned repo-wide. Visual Studio (T4 output, .sln, .csproj) adds them despite .editorconfig.
 
 bad=$(git diff --cached --name-only --diff-filter=ACMR -z | while IFS= read -r -d '' f; do
