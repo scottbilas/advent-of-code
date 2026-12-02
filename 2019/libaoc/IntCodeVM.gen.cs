@@ -56,7 +56,8 @@ namespace Aoc2019
         {
             while (!Paused)
             {
-                if (MemPtr == m_ArrayMem.Length)
+                // disassembly reads linearly and can step past the end; running may legitimately jump into extra memory
+                if (disasm != null ? MemPtr >= m_ArrayMem.Length : MemPtr == m_ArrayMem.Length)
                     break;
 
                 var instr = NextMem();
@@ -216,7 +217,14 @@ namespace Aoc2019
                     default:
                         if (instruction == null)
                             throw new InvalidOperationException();
-                        instruction.GetComment = i => $"{i.Param("data")}";
+                        instruction.GetComment = i =>
+                        {
+                            var data = i.Param("data");
+                            var text = data.ToString();
+                            if (instr >= 32 && instr < 127)
+                                text += $" '{(char)instr}'";
+                            return text;
+                        };
                         instruction.Operation = Operation.Data;
                         instruction.OperationText = "dat";
                         instruction.Params = new[] { new Param { Name = "data", Mode = ParamMode.Immediate, Value = instr } };
@@ -265,7 +273,7 @@ namespace Aoc2019
                     ParamMode.Position  => $"[{Value}]",
                     ParamMode.Immediate => Value.ToString(),
                     ParamMode.Relative  => (Value < 0 ? $"[R-{-Value}]" : $"[R+{Value}]"),
-                    _ => throw new InvalidOperationException()
+                    _ => $"???{Value}" //throw new InvalidOperationException()
                 };
         }
 
@@ -283,10 +291,17 @@ namespace Aoc2019
             public override string ToString()
             {
                 var text = $"{MemPtr:00000}  ";
-                text += Operation == Operation.Data
-                    ? "   <data> "
-                    : $"{RawOperation,5}:{OperationText} ";
-                var paramText = Params != null ? Params.Select(p => p.Value).StringJoin(' ') : "";
+                var paramText = "";
+
+                if (Operation == Operation.Data)
+                    text += "   <data> ";
+                else
+                {
+                    text += $"{RawOperation,5}:{OperationText} ";
+                    if (Params != null)
+                        paramText = Params.Select(p => p.Value).StringJoin(' ');
+                }
+
                 text += $"{paramText,-14} | {GetComment(this)}";
 
                 return text;
@@ -342,7 +357,8 @@ namespace Aoc2019
         {
             while (!Paused)
             {
-                if (MemPtr >= m_ArrayMem.Length)
+                // disassembly reads linearly and can step past the end; running may legitimately jump into extra memory
+                if (disasm != null ? MemPtr >= m_ArrayMem.Length : MemPtr == m_ArrayMem.Length)
                     break;
 
                 var instr = NextMem();
