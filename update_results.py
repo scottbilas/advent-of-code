@@ -477,8 +477,12 @@ def summary_mark(entries, x, y, w, h, t):
 
 
 def grid_image(body, w, h, alt, href=None):
-    """Writes one piece of the grid, named by its content so identical ones share a file, and returns its HTML.
-    GitHub won't follow links inside an image, so the grid is a run of linked images."""
+    """Writes one piece of the grid and returns its HTML. GitHub won't follow links inside an image, so the grid
+    is a run of linked images.
+
+    Files are named by a hash of their content rather than by year and day: most days look like others (e.g. every
+    2020 day under 10ms), so sharing files keeps it to ~70 instead of ~300, and a changed picture gets a new URL
+    that no cache can serve stale. readme() clears the folder first, so unused ones go."""
     body = re.sub(r'(fill|stroke)="@(\w+)"', r'style="\1:var(--\2)"', body)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:g}" height="{h:g}" viewBox="0 0 {w:g} {h:g}" '
            f'font-family="{FONT}">{THEME_STYLE}{body}</svg>\n')
