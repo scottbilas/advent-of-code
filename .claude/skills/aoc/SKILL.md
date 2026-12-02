@@ -99,7 +99,8 @@ Only when the user says so, and only when both parts are done:
    not, stop and say what's missing.
 2. Copy `~/.aoc-private/<year>/dayN.checks` to `tests/dayN.checks` and
    `~/.aoc-private/<year>/dayN.md` to `aoc/dayN.results.md`
-   (`uv run tools/get.py N` first if part 2's text isn't in it yet).
+   (`uv run tools/get.py N` first if the day has a part 2 and its text isn't
+   in it yet).
 3. `uv run tools/bake_site.py`, then `uv run tools/test.py --last` (just the
    new day; the loops run the full regression). Red is expected
    when the runtime lacks something the new solution uses; that's the

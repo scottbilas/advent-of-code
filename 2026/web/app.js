@@ -165,7 +165,10 @@ function row(block, res) {
   td(block.name);
   for (const p of [1, 2]) {
     const want = block[`p${p}`], have = got[p];
-    if (have === undefined) td(want !== undefined ? `– (want ${want})` : '–', want !== undefined ? 'bad' : 'muted');
+    // A part with no line and no expected answer is just unwritten (or doesn't exist: the last day has one part);
+    // part 1 always exists, and a blank answer is never right.
+    if (have === undefined) td(want !== undefined ? `– (want ${want})` : p === 1 ? '– no answer' : '–', want !== undefined || p === 1 ? 'bad' : 'muted');
+    else if (have === '') td('✗ blank', 'bad');
     else if (want === undefined) td(have);
     else if (have === want) td(`✓ ${have}`, 'ok');
     else td(`✗ ${have} ≠ ${want}`, 'bad');

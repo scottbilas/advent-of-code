@@ -86,9 +86,11 @@ def main() -> int:
             shot = shots / f"day{day}.png"
             page.screenshot(path=shot, full_page=True)
             page.click("#run-all")
-            rows = page.eval_on_selector_all("#results tbody tr", "trs => trs.map(tr => tr.innerText.replace(/\\t/g, '  '))")
+            rows = page.eval_on_selector_all(
+                "#results tbody tr",
+                "trs => trs.map(tr => ({ text: tr.innerText.replace(/\\t/g, '  '), bad: !!tr.querySelector('td.bad') }))")
             problems = [f"page error: {e}" for e in errors]
-            problems += [f"check: {r}" for r in rows if re.search("✗|want|–", r)]
+            problems += [f"check: {r['text']}" for r in rows if r["bad"]]
             if has_viz and not viz_done:
                 problems.append("viz did not reach the end within 30s")
             print(f"{'FAIL' if problems else 'ok  '} day{day}  {len(rows)} checks{', viz' if has_viz else ''}  {shot}")
