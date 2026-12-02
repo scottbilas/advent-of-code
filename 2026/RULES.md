@@ -59,7 +59,8 @@ I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
    interpreter until day N and every earlier day pass, then the Site loop adds
    the day's visualization. They push to the day's pull request; I squash-merge
    it, which deploys. If I merge before the runtime catches up, the site shows
-   that day's `unsupported …` error, which is fine.
+   that day's `unsupported …` error, which is fine, and the loops go on a new
+   branch, `2026-dayN-loops`, with their own pull request.
 5. **Janitor** (`/aoc janitor`, occasionally). Cleans up on its own branch and
    pull request.
 
