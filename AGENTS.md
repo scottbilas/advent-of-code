@@ -20,7 +20,9 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      summarizing the intent.
   2. While it's a draft, iterate freely: commit and push without asking.
   3. When the user says to take it out of draft ("ship it", "complete the PR", ...), update the
-     description to the current state, mark it ready for review and start watching the PR.
+     description to the current state, mark it ready for review, request a Copilot review
+     (`gh pr edit <n> --add-reviewer @copilot`; it doesn't review on its own when a draft becomes ready)
+     and start watching the PR.
   4. Copilot reviews every push to a non-draft PR, so batch a task's commits into one push. Address
      its comments, which isn't necessarily agreeing: discuss with the user unless it's a simple change
      you strongly agree with. PR subscriptions can miss a Copilot review with no inline comments, so
