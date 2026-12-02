@@ -18,3 +18,6 @@ say defined("$z") ? "yes" : "no";
 @b2 = @a2 = (1, 2); $a2[0] = 9; say @b2;
 @c2 = 1 ? (1, 2) : (3, 4); say @c2;
 @d2 = (($w) = (1, 2)); say @d2;
+
+# A list assignment's targets are evaluated once: $i++ in a subscript runs one time.
+$i = 0; @b3 = (($a3[$i++]) = (7)); say $i, " ", $b3[0];

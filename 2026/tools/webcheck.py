@@ -54,8 +54,14 @@ def main() -> int:
                 and errors.append(m.text))
 
         page.goto(url)
-        days = [int(d) for d in args["<day>"]] or page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
+        baked = page.evaluate("(window.AOC_DATA ?? []).map(d => d.day)")
+        days = [int(d) for d in args["<day>"]] or baked
         bad = 0
+        # the site shows the latest day for an unknown one, which would check the wrong day
+        for day in [d for d in days if d not in baked]:
+            print(f"FAIL day{day}  not in web/data.js (not promoted, or run uv run tools/bake_site.py)")
+            bad += 1
+        days = [d for d in days if d in baked]
         if errors:  # the page itself is broken, whatever the days do
             print("FAIL page load")
             for e in errors:

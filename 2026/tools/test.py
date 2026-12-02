@@ -44,6 +44,9 @@ def check_day(day: int) -> int:
                 why.append("native and js output differ")
             for p in (1, 2):
                 why += [f"{k} p{p} is blank" for k, r in runs.items() if r.answers.get(p) == ""]
+                # a promoted day is finished: every part it has must be printed
+                if p <= aoclib.part_count(day):
+                    why += [f"{k} p{p} missing" for k, r in runs.items() if p not in r.answers]
                 if (want := b.answers.get(p)) is not None:
                     why += [f"{k} p{p} {r.answers.get(p, '-')} != {want}" for k, r in runs.items() if r.answers.get(p) != want]
             n, j = runs["native"], runs["js"]

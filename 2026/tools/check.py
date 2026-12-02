@@ -44,6 +44,8 @@ def main() -> int:
                 want, have = b.answers.get(p), r.answers.get(p, "-")
                 if have == "":
                     cols.append(f"p{p} FAIL blank answer"); bad += 1
+                elif have == "-" and p == 1:  # part 2 may not be written yet; part 1 always is
+                    cols.append("p1 FAIL no answer"); bad += 1
                 elif want is None:
                     cols.append(f"p{p} {have:<16}")
                 elif have == want:

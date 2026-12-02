@@ -111,6 +111,11 @@ def js(script: Path, inp: Path | None) -> Run:
     return run(["node", str(ROOT / "runtime" / "cli.js"), str(script)] + ([str(inp)] if inp else []))
 
 
+def part_count(day: int) -> int:
+    """The event's last day has one part: day 12 from 2025, day 25 before."""
+    return 1 if day == (12 if YEAR >= 2025 else 25) else 2
+
+
 def solver(day: int) -> Path:
     return ROOT / "aoc" / f"day{day}.solver.pl"
 

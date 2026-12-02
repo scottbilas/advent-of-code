@@ -550,7 +550,7 @@ class Interp {
         break;
       case 'assign':
         // In list context a list assignment yields what it assigned to, not the right side.
-        if (n.op === '=' && this.isListTarget(n.target)) { this.listAssign(n); return this.list(n.target); }
+        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).assigned;
         break;
       case 'cond': return truthy(this.scalar(n.cond)) ? this.list(n.then) : this.list(n.else);
       case 'call':
@@ -586,7 +586,7 @@ class Interp {
       case 'match': return this.match(n) ? 1 : '';
       case 'readline': return this.lines[this.lineNo++];
       case 'assign':
-        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).length;
+        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).count;
         return this.assign(n);
       case 'cond': return truthy(this.scalar(n.cond)) ? this.scalar(n.then) : this.scalar(n.else);
       case 'unop': {
@@ -644,15 +644,18 @@ class Interp {
 
   // (LIST) = ... and @a = ...; returns the right side's values (in scalar
   // context Perl gives their count).
+  // Returns the right side's count (its scalar-context value) and what each target got (its list-context
+  // value); the targets are evaluated once, so subscripts like $a[$i++] don't run twice.
   listAssign(n) {
     const values = this.list(n.value);
-    if (n.target.type === 'var') { this.setArray(n.target.name, values); return values; }
+    if (n.target.type === 'var') { this.setArray(n.target.name, values); return { count: values.length, assigned: values.slice() }; }
+    const assigned = [];
     let i = 0;
     for (const t of n.target.type === 'paren' ? [n.target.e] : n.target.items) {
-      if (t.type === 'var' && t.sigil === '@') { this.setArray(t.name, values.slice(i)); i = values.length; }
-      else this.lvalue(t).set(values[i++]);
+      if (t.type === 'var' && t.sigil === '@') { this.setArray(t.name, values.slice(i)); assigned.push(...values.slice(i)); i = values.length; }
+      else { const lv = this.lvalue(t); lv.set(values[i++]); assigned.push(lv.get()); }
     }
-    return values;
+    return { count: values.length, assigned };
   }
 
   assign(n) {
