@@ -56,7 +56,8 @@ namespace Aoc2019
         {
             while (!Paused)
             {
-                if (MemPtr >= m_ArrayMem.Length)
+                // disassembly reads linearly and can step past the end; running may legitimately jump into extra memory
+                if (disasm != null ? MemPtr >= m_ArrayMem.Length : MemPtr == m_ArrayMem.Length)
                     break;
 
                 var instr = NextMem();
@@ -356,7 +357,8 @@ namespace Aoc2019
         {
             while (!Paused)
             {
-                if (MemPtr >= m_ArrayMem.Length)
+                // disassembly reads linearly and can step past the end; running may legitimately jump into extra memory
+                if (disasm != null ? MemPtr >= m_ArrayMem.Length : MemPtr == m_ArrayMem.Length)
                     break;
 
                 var instr = NextMem();
