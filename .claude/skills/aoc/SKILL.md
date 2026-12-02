@@ -16,6 +16,12 @@ like `2026/` that contains a `RULES.md`. Say which year you're using when you
 start. All commands below run from that folder (`cd <year>`), on Windows as
 much as anywhere: `uv run tools/...` works in PowerShell and Git Bash alike.
 
+**One worktree per day.** The user starts orchestrator sessions in the main
+checkout and never works there: `start N` moves the session into the day's
+worktree, `<repo>/.claude/worktrees/<year>-dayN` on branch `<year>-dayN`, and
+everything after that (the Solver too) happens in it. "The repo root" below
+means the root of that worktree.
+
 ## Never
 
 - Write or edit `aoc/dayN.solver.pl`, or tell the user how to solve the
@@ -58,6 +64,15 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 
 ### `start N`
 
+0. Set up the day's session:
+   - Rename this session to "<year> Day N Orchestrator" (`set_session_title`
+     with `self`).
+   - Unless the session is already in the day's worktree:
+     `git fetch origin dev`, then, from the main checkout,
+     `git worktree add .claude/worktrees/<year>-dayN -b <year>-dayN origin/dev`.
+     If the worktree already exists (a restarted day), skip that and reuse it.
+     Then move the session into it with `EnterWorktree` and its `path`. Don't
+     use `EnterWorktree` with a `name`: its branch name wouldn't match.
 1. `uv run tools/login.py --check`. If the cookie is missing or expired, run
    `uv run tools/login.py`: a browser window opens; tell the user to log in
    there and wait for it to finish.
@@ -68,12 +83,17 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
    full paths of the puzzle and checks files so they can open them. Point out
    the checks template's `-- p1 ?`: they fill in the sample's answer, and add
    their own blocks as they like (the format is explained at the top of the file).
-4. Tell them to open the Solver: a **new Claude Code session in
-   `<repo>/<year>/aoc`**, and describe their approach for part 1 there. It
-   already knows the Perl style and the rules (`aoc/CLAUDE.md`) and runs on
-   Haiku (`aoc/.claude/settings.json`); it doesn't know the puzzle. The first
-   time, Claude Code asks whether to trust that folder: say yes, or it will ask
-   before every `perl` run.
+4. Start the Solver with `start_session`: `initiation` "user_asked",
+   `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
+   `use_worktree` false, `model` the current Haiku id, `effort` "medium",
+   `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
+   is the Solver for day N and should wait for the user to describe the
+   approach. Nothing about the puzzle, its samples or the checks goes in
+   `prompt` or `background`. It already knows the Perl style and the rules from
+   `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
+5. Link the Solver session and tell the user to describe their part 1
+   approach there. If Claude Code asks whether to trust that folder, they
+   should say yes, or it will ask before every `perl` run.
 
 ### `check N` (optionally `--js`)
 
@@ -109,14 +129,18 @@ Only when the user says so, and only when both parts are done:
    solvers natively and in the JS runtime and redraws the results grid in the
    root README. The new day shows as failed if the runtime can't run it yet;
    the loops fix that.
-5. On `dev` (pull first): commit `aoc/dayN.*`, `tests/dayN.checks`,
+5. On the day's branch, commit `aoc/dayN.*`, `tests/dayN.checks`,
    `web/data.js`, `<year>/results.json`, `README.md` and `results/` as one
-   commit, "<year> Day N", and push. The solution is frozen from here on.
+   commit, "<year> Day N". Then `git fetch origin dev`,
+   `git rebase origin/dev` and `git push origin HEAD:dev`. `dev` itself
+   can't be checked out here, because the main checkout holds it. The solution
+   is frozen from here on.
 6. Offer to run the loops (below) for the day.
 
 ### `loops` (after a promotion, or when asked)
 
-On a new branch from `dev`, named `<year>-dayN-loops`:
+In the day's worktree, on a new branch from `dev`
+(`git switch -c <year>-dayN-loops origin/dev`):
 
 1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 2. `uv run ralph/loop.py site` — builds the day's visualization.
