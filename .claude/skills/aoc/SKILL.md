@@ -47,11 +47,11 @@ The user's only thing to remember. Show this, then the next step:
 
 | Command | Does |
 |---|---|
-| `/aoc start N` | Log in if needed, download day N, show the puzzle and checks file |
+| `/aoc start N` | Day N's worktree, log in if needed, download, start the Solver, open the puzzle |
 | `/aoc check N` | Run the checks on the Solver's code (`--js`: in the JS runtime) |
 | `/aoc part2 N` | Fetch part 2's text once part 1 is accepted |
-| `/aoc promote N` | Freeze the day: tests, puzzle text, site data, results grid, commit to `dev` |
-| `/aoc loops` | Runtime then Site loop on a branch; gives the pull request link |
+| `/aoc promote N` | Freeze the day: tests, puzzle text, site data, results grid; commit, push, open the day's draft PR |
+| `/aoc loops` | Runtime then Site loop on the day's branch, pushed to its PR |
 | `/aoc janitor` | The occasional cleanup loop |
 | `/aoc login` | Refresh the adventofcode.com cookie |
 | `/aoc status` | Every day's state |
@@ -79,11 +79,7 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 2. `uv run tools/get.py N`. It writes `aoc/dayN.input.txt`, the puzzle to
    `~/.aoc-private/<year>/dayN.md`, and (first time) `~/.aoc-private/<year>/dayN.checks`
    with the first example as a `sample` block.
-3. Show the user the puzzle: paste the markdown into the chat, and give the
-   full paths of the puzzle and checks files so they can open them. Point out
-   the checks template's `-- p1 ?`: they fill in the sample's answer, and add
-   their own blocks as they like (the format is explained at the top of the file).
-4. Start the Solver with `start_session`: `initiation` "user_asked",
+3. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
    `use_worktree` false, `model` the current Haiku id, `effort` "medium",
    `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
@@ -91,7 +87,14 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
    approach. Nothing about the puzzle, its samples or the checks goes in
    `prompt` or `background`. It already knows the Perl style and the rules from
    `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
-5. Link the Solver session and tell the user to describe their part 1
+4. While it starts, open the puzzle for the user to read: `show_pane` with
+   `pane` "file" and the puzzle's path. If the app won't open a file outside
+   the session's folders, open it in its default app instead
+   (`Invoke-Item <path>`).
+5. Give the full paths of the puzzle and checks files. Point out the checks
+   template's `-- p1 ?`: they fill in the sample's answer, and add their own
+   blocks as they like (the format is explained at the top of the file).
+6. Link the Solver session and tell the user to describe their part 1
    approach there. If Claude Code asks whether to trust that folder, they
    should say yes, or it will ask before every `perl` run.
 
@@ -130,35 +133,32 @@ Only when the user says so, and only when both parts are done:
    root README. The new day shows as failed if the runtime can't run it yet;
    the loops fix that.
 5. On the day's branch, commit `aoc/dayN.*`, `tests/dayN.checks`,
-   `web/data.js`, `<year>/results.json`, `README.md` and `results/` as one
-   commit, "<year> Day N". Then `git fetch origin dev`,
-   `git rebase origin/dev` and `git push origin HEAD:dev`. `dev` itself
-   can't be checked out here, because the main checkout holds it. The solution
-   is frozen from here on.
+   `web/data.js`, `<year>/results.json`, `README.md` and `results/`,
+   "<year> Day N". Push and open a draft PR into `dev` titled "<year> Day N".
+   From here the PR follows the lifecycle in `AGENTS.md`; it's squash-merged,
+   so how many commits it has doesn't matter. The solution is frozen from here
+   on.
 6. Offer to run the loops (below) for the day.
 
 ### `loops` (after a promotion, or when asked)
 
-In the day's worktree, on a new branch from `dev`
-(`git switch -c <year>-dayN-loops origin/dev`):
+On the day's branch, in its worktree:
 
 1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 2. `uv run ralph/loop.py site` — builds the day's visualization.
 3. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
    Then, from the repo root, `python update_results.py <year>` so the grid shows
    the day as passing in the JS runtime too, and commit the results files.
-4. Push the branch and give the user the link to open a pull request into
-   `dev` (`https://github.com/<owner>/<repo>/compare/dev...<branch>`). The site
-   goes live when it's merged.
+4. Push to the day's PR. The site goes live when it's merged.
 
 Report each loop's pass lines as they finish. If a loop stops early (stuck,
 or edited a path it may not), stop and show the user why.
 
 ### `janitor`
 
-Every few days (the rules suggest after days 4, 8 and 12): on a branch from
-`dev`, `uv run ralph/loop.py janitor --max=5`, then `test.py` and
-`webcheck.py`, then a pull request like `loops`.
+Every few days (the rules suggest after days 4, 8 and 12): on a branch
+`<year>-janitor-N` from `origin/dev`, `uv run ralph/loop.py janitor --max=5`,
+then `test.py` and `webcheck.py`, then push and open a draft PR into `dev`.
 
 ### `login`
 
