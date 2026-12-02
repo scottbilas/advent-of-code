@@ -50,7 +50,8 @@ I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
    Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in.
 3. **Promote** (`/aoc promote N`, only when I say). My checks go to
    `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site
-   data is rebaked, and it's one commit on `dev`: "2026 Day N". Until the
+   data is rebaked, `update_results.py` redraws the results grid, and it's one
+   commit on `dev`: "2026 Day N". Until the
    runtime catches up, the site shows that day's `unsupported …` error, which
    is fine. From then on the solution is **frozen**.
 4. **Loops** (`/aoc loops`). On a branch: the Runtime loop fixes the

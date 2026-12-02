@@ -69,8 +69,9 @@ them to add part 2 answers to their checks blocks.
 
 Only when the user says so, and only when both parts are done:
 
-1. Confirm `~/.aoc-private/<year>/dayN.checks` has `-- p1` and `-- p2`
-   answers under `== input`, and `uv run tools/check.py N` is all good. If
+1. Confirm `~/.aoc-private/<year>/dayN.checks` has an answer under `== input`
+   for every part the day has (`-- p1` and `-- p2`; the event's last day has only
+   part 1), and `uv run tools/check.py N` is all good. If
    not, stop and say what's missing.
 2. Copy `~/.aoc-private/<year>/dayN.checks` to `tests/dayN.checks` and
    `~/.aoc-private/<year>/dayN.md` to `aoc/dayN.results.md`
@@ -79,10 +80,14 @@ Only when the user says so, and only when both parts are done:
    new day; the loops run the full regression). Red is expected
    when the runtime lacks something the new solution uses; that's the
    Runtime loop's job, so note it and carry on. Anything else red: stop.
-4. On `dev` (pull first): commit `aoc/dayN.*`, `tests/dayN.checks` and
-   `web/data.js` as one commit, "<year> Day N", and push. The solution is
-   frozen from here on.
-5. Offer to run the loops (below) for the day.
+4. From the repo root, `python update_results.py <year>`: it runs the year's
+   solvers natively and in the JS runtime and redraws the results grid in the
+   root README. The new day shows as failed if the runtime can't run it yet;
+   the loops fix that.
+5. On `dev` (pull first): commit `aoc/dayN.*`, `tests/dayN.checks`,
+   `web/data.js`, `<year>/results.json`, `README.md` and `results/` as one
+   commit, "<year> Day N", and push. The solution is frozen from here on.
+6. Offer to run the loops (below) for the day.
 
 ### `loops` (after a promotion, or when asked)
 
@@ -91,6 +96,8 @@ On a new branch from `dev`, named `<year>-dayN-loops`:
 1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 2. `uv run ralph/loop.py site` — builds the day's visualization.
 3. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
+   Then, from the repo root, `python update_results.py <year>` so the grid shows
+   the day as passing in the JS runtime too, and commit the results files.
 4. Push the branch and give the user the link to open a pull request into
    `dev` (`https://github.com/<owner>/<repo>/compare/dev...<branch>`). The site
    goes live when it's merged.
