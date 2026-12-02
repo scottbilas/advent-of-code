@@ -37,7 +37,9 @@ an exception.
 
 Beyond each language's toolchain (.NET SDK, Python 3, Go, Node, Julia):
 
-- **tesseract** - OCR in 2016 day 8, 2019 days 8 and 11 (via lprun), 2021
+- **tesseract** - OCR in 2016 day 8, 2019 days 8 and 11 (via lprun), 2021. It needs the English
+  language data too, which scoop installs separately (`scoop install tesseract-languages`, then a
+  new shell for its `TESSDATA_PREFIX`); without it tesseract reads nothing.
 - **graphviz** (`dot`) and **ImageMagick** (`magick`) - 2017 `RenderGraphViz` test.
   On ImageMagick 6 (e.g. Ubuntu), symlink `magick` to `convert`.
 - Python packages: `pytest`, `iteration_utilities`, `Pillow`, `pytesseract` (2016);
@@ -85,6 +87,10 @@ its results file yet; the solver doesn't run).
 
 - 2019 `libaoc`: `IntCodeVM.tt` / `IntCodeVM.gen.cs` called `SelectStrings()`, which libutils
   had renamed to `SelectToStrings()`, so 2019 didn't compile.
+- 2019 day solvers: their `.linq` NuGet references weren't pinned, so LINQPad pulled versions that
+  no longer match libaoc's (morelinq 4's `Batch`, RoyT.AStar 3's namespace). They're now pinned to
+  libaoc's versions. Days 7, 8 and 10 call `EnumerableEx.MinBy`/`MaxBy` explicitly, since .NET 6's
+  own `MinBy`/`MaxBy` made the extension calls ambiguous; behavior is unchanged.
 - 2016 day 5: part 1 called `solve1(input)` (the builtin) instead of `solve1(getinput())`.
 - 2016 day 8: part 2 OCRs its rendered answer with tesseract, which (on tesseract 5) read the
   leading `Z` as `2`. It now upscales with hard edges then blurs, and runs tesseract in

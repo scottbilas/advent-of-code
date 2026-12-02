@@ -2,9 +2,9 @@
   <Reference Relative="..\..\..\temp\bin\libaoc2019\Debug\netstandard2.1\libaoc2019.dll">C:\proj\advent-of-code\temp\bin\aoc2019\Debug\netstandard2.1\libaoc2019.dll</Reference>
   <Reference Relative="..\..\..\temp\bin\libaoc2019\Debug\netstandard2.1\libutils.dll">C:\proj\advent-of-code\temp\bin\aoc2019\Debug\netstandard2.1\libutils.dll</Reference>
   <Reference>&lt;RuntimeDirectory&gt;\netstandard.dll</Reference>
-  <NuGetReference>Combinatorics</NuGetReference>
-  <NuGetReference>Shouldly</NuGetReference>
-  <NuGetReference>System.Interactive</NuGetReference>
+  <NuGetReference Version="1.1.0.19">Combinatorics</NuGetReference>
+  <NuGetReference Version="3.0.2">Shouldly</NuGetReference>
+  <NuGetReference Version="4.0.0">System.Interactive</NuGetReference>
   <Namespace>Aoc2019</Namespace>
   <Namespace>Combinatorics.Collections</Namespace>
   <Namespace>JetBrains.Annotations</Namespace>
@@ -167,7 +167,7 @@ IEnumerable<(Int2 pos, int viz)> Solve1Coords(char[,] map) => map
     .Select(src => (src.pos, GroupAsteroidsByLine(src.pos, map).Count()));
 
 (Int2 pos, int viz) Solve1(char[,] map) =>
-    Solve1Coords(map).MaxBy(v => v.viz).Single();
+    EnumerableEx.MaxBy(Solve1Coords(map), v => v.viz).Single();
 
 IEnumerable<Int2> Solve2Coords(Int2 src, char[,] map)
 {
