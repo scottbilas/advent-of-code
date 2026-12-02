@@ -1,0 +1,41 @@
+# Publishes the 2026 site to GitHub Pages: only web/ and the runtime, laid out as in the
+# repo so the same relative paths work from file:// and from Pages.
+name: 2026 site
+
+on:
+  push:
+    branches: [dev]
+    paths: ['2026/web/**', '2026/runtime/perl.js', '2026/index.html', '.github/workflows/pages-2026.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}web/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Not tools/test.py: right after a promotion the runtime is expected to lag, and the
+      # site should still go up (showing that day's "unsupported" error).
+      - run: uv run 2026/tools/bake_site.py --check
+      - run: |
+          mkdir -p _site/runtime
+          cp -r 2026/web _site/web
+          cp 2026/runtime/perl.js _site/runtime/
+          cp 2026/index.html _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

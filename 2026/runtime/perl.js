@@ -1,0 +1,743 @@
+// A Perl interpreter, grown one AoC day at a time. One plain script so it runs
+// from file:// in a browser (window.Perl) and via require() in Node.
+//
+//   Perl.run(source, { input, write, taps }) -> stdout
+//   taps.write(name, value, line): every scalar assignment ("$x") and whole
+//   array assignment ("@x", with a copy of the array).
+//
+// Anything not implemented throws PerlError("unsupported ...").
+
+(function (root) {
+'use strict';
+
+class PerlError extends Error {
+  constructor(msg, line) {
+    super(line ? `${msg} at line ${line}` : msg);
+    this.line = line;
+  }
+}
+
+// ============================================================================
+// Lexer. Perl can't be tokenized without knowing whether a term or an
+// operator comes next ("/" divides or starts a regex, "<" compares or reads a
+// line), so the lexer tracks that from the previous token.
+// ============================================================================
+
+const OPS = [ // longest first
+  '<=>', '**=', '||=', '&&=', '//=', '...',
+  '->', '++', '--', '**', '=~', '!~', '==', '!=', '<=', '>=', '&&', '||', '//',
+  '..', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '<<', '>>', '=>',
+  '+', '-', '*', '/', '%', '.', '<', '>', '=', '!', '~', '\\', '?', ':',
+  ',', ';', '(', ')', '[', ']', '{', '}', '&', '|', '^',
+];
+const WORD = /[A-Za-z_]\w*(?:::\w+)*/y;
+
+function lex(src) {
+  const toks = [];
+  let i = 0, line = 1, expectTerm = true, space = false;
+
+  const push = (type, value, extra) => {
+    toks.push({ type, value, line, space, ...extra });
+    space = false;
+    expectTerm = !(type === 'num' || type === 'str' || type === 'var' ||
+      (type === 'op' && (value === ')' || value === ']' || value === '}')));
+  };
+
+  const delimited = () => {
+    const open = src[i];
+    const close = { '(': ')', '[': ']', '{': '}', '<': '>' }[open] ?? open;
+    let depth = 1, s = '';
+    i++;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length) { s += c + src[i + 1]; i += 2; continue; }
+      if (c === '\n') line++;
+      if (c === close && (open === close || --depth === 0)) break;
+      if (c === open && open !== close) depth++;
+      s += c; i++;
+    }
+    if (i >= src.length) throw new PerlError(`unterminated ${open}...${close}`, line);
+    i++;
+    return s;
+  };
+  const flags = () => { const m = /[a-z]*/y; m.lastIndex = i; const f = m.exec(src)[0]; i += f.length; return f; };
+  const at = re => { re.lastIndex = i; return re.exec(src); };
+
+  while (i < src.length) {
+    const c = src[i];
+
+    if (c === '\n') { line++; i++; space = true; continue; }
+    if (/\s/.test(c)) { i++; space = true; continue; }
+    if (c === '#') { while (i < src.length && src[i] !== '\n') i++; continue; }
+
+    if (/\d/.test(c) || (c === '.' && /\d/.test(src[i + 1] ?? '') && expectTerm)) {
+      const t = at(/0x[\da-fA-F_]+|0b[01_]+|(?:\d[\d_]*)?(?:\.(?!\.)[\d_]*)?(?:[eE][+-]?\d+)?/y)[0];
+      i += t.length;
+      const clean = t.replace(/_/g, '');
+      push('num', clean.startsWith('0x') ? parseInt(clean, 16) : clean.startsWith('0b') ? parseInt(clean.slice(2), 2) : Number(clean));
+      continue;
+    }
+
+    if (c === '$') {
+      let r = at(/\$#(\w+)/y);
+      if (r) { i += r[0].length; push('var', r[1], { sigil: '$#' }); continue; }
+      r = at(/\$(?:([A-Za-z_]\w*(?:::\w+)*)|(\d+)|([&`'+!@\/\\,;.0_]))/y);
+      if (!r) throw new PerlError(`unsupported variable syntax near "${src.slice(i, i + 10)}"`, line);
+      i += r[0].length;
+      push('var', r[1] ?? r[2] ?? r[3], { sigil: '$' });
+      continue;
+    }
+    if (c === '@') { // Perl has no binary @
+      const r = at(/@([A-Za-z_]\w*(?:::\w+)*|_)/y);
+      if (r) { i += r[0].length; push('var', r[1], { sigil: '@' }); continue; }
+    }
+    if (c === '%' && expectTerm && /[\w{$:]/.test(src[i + 1] ?? ''))
+      throw new PerlError('unsupported hash variable', line);
+
+    if (c === "'") { push('str', delimited(), { interp: false }); continue; }
+    if (c === '"') { push('str', delimited(), { interp: true }); continue; }
+
+    if (expectTerm && c === '/') { const re = delimited(); push('regex', re, { flags: flags() }); continue; }
+    if (expectTerm && c === '<') {
+      const r = at(/<(\$?\w*)>/y);
+      if (r) { i += r[0].length; push('readline', r[1]); continue; }
+    }
+
+    const w = at(WORD);
+    if (w) {
+      const word = w[0];
+      i += word.length;
+      if (word === 'm' && /[^\w\s,;=)]/.test(src[i] ?? '')) { const re = delimited(); push('regex', re, { flags: flags() }); continue; }
+      push('ident', word);
+      expectTerm = true; // named operators take a term next ("say /x/" vs "$a / $b")
+      continue;
+    }
+
+    const op = OPS.find(o => src.startsWith(o, i));
+    if (op) { i += op.length; push('op', op); continue; }
+
+    throw new PerlError(`unexpected character "${c}"`, line);
+  }
+  toks.push({ type: 'eof', line });
+  return toks;
+}
+
+// ============================================================================
+// Parser: tokens -> AST, by precedence climbing over perlop's table.
+// ============================================================================
+
+// [left, right] binding power; right-associative operators have right < left.
+const BINARY = {
+  'or': [10, 11], 'xor': [10, 11],
+  'and': [20, 21],
+  ',': [40, 41], '=>': [40, 41],
+  '=': [51, 50], '+=': [51, 50], '-=': [51, 50], '*=': [51, 50], '/=': [51, 50],
+  '.=': [51, 50], '%=': [51, 50], 'x=': [51, 50], '**=': [51, 50],
+  '||=': [51, 50], '&&=': [51, 50], '//=': [51, 50],
+  '?': [61, 60],
+  '..': [70, 71], '...': [70, 71],
+  '||': [80, 81], '//': [80, 81],
+  '&&': [90, 91],
+  '|': [100, 101], '^': [100, 101],
+  '&': [110, 111],
+  '==': [120, 121], '!=': [120, 121], '<=>': [120, 121], 'eq': [120, 121], 'ne': [120, 121], 'cmp': [120, 121],
+  '<': [130, 131], '>': [130, 131], '<=': [130, 131], '>=': [130, 131],
+  'lt': [130, 131], 'gt': [130, 131], 'le': [130, 131], 'ge': [130, 131],
+  // named unary operators: 140
+  '<<': [150, 151], '>>': [150, 151],
+  '+': [160, 161], '-': [160, 161], '.': [160, 161],
+  '*': [170, 171], '/': [170, 171], '%': [170, 171], 'x': [170, 171],
+  '=~': [180, 181], '!~': [180, 181],
+  // unary ! ~ \ - +: 190
+  '**': [201, 200],
+};
+const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '||=', '&&=', '//=']);
+const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
+const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
+const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
+const NAMED_UNARY = new Set(['int', 'abs', 'defined']);
+const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'split', 'chomp']);
+
+function parse(src) {
+  const toks = lex(src);
+  let p = 0;
+  const peek = () => toks[p];
+  const next = () => toks[p++];
+  const isOp = (v, t = peek()) => opText(t) === v;
+  const expect = v => {
+    const t = next();
+    if (!isOp(v, t)) throw new PerlError(`expected "${v}" but found "${t.value ?? t.type}"`, t.line);
+    return t;
+  };
+  const unsupported = (what, t = peek()) => { throw new PerlError(`unsupported ${what}`, t.line); };
+  const endOfList = () => isOp(';') || isOp(')') || isOp('}') || isOp(']') || peek().type === 'eof' ||
+    (peek().type === 'ident' && ['if', 'unless', 'while', 'until', 'for', 'foreach'].includes(peek().value));
+
+  function statements(end) {
+    const body = [];
+    while (!end()) { const s = statement(); if (s) body.push(s); }
+    return { type: 'block', body };
+  }
+  const program = () => statements(() => peek().type === 'eof');
+
+  function block() {
+    expect('{');
+    const b = statements(() => {
+      if (peek().type === 'eof') throw new PerlError('missing "}"', peek().line);
+      return isOp('}');
+    });
+    next();
+    return b;
+  }
+
+  function statement() {
+    const t = peek();
+    if (isOp(';')) { next(); return null; }
+    if (t.type === 'ident') {
+      if (t.value === 'use' || t.value === 'no') {
+        next();
+        const what = peek().type === 'num' || /^v\d+$/.test(peek().value) ? 'version' : peek().value;
+        // Pragmas that change meaning (integer, bigint, ...) must not be ignored silently.
+        if (!['feature', 'strict', 'warnings', 'version'].includes(what)) unsupported(`${t.value} ${what}`);
+        while (!isOp(';')) next();
+        next();
+        return null;
+      }
+      if (t.value === 'while') {
+        next(); expect('(');
+        let cond = expr();
+        expect(')');
+        if (cond.type === 'readline') // while (<>) means while (defined($_ = <>))
+          cond = { type: 'call', name: 'defined', args: [{ type: 'assign', op: '=', target: { type: 'var', sigil: '$', name: '_' }, value: cond }], line: t.line };
+        return { type: 'while', cond, body: block(), line: t.line };
+      }
+    }
+
+    const e = expr();
+    let s = { type: 'expr', expr: e, line: t.line };
+    const m = peek();
+    if (m.type === 'ident') {
+      const body = { type: 'block', body: [s] };
+      if (m.value === 'if' || m.value === 'unless') {
+        next();
+        s = { type: 'if', cond: expr(), negate: m.value === 'unless', body, line: m.line };
+      } else if (m.value === 'for' || m.value === 'foreach') {
+        next();
+        s = { type: 'foreach', list: expr(), body, line: m.line };
+      } else if (m.value === 'while' || m.value === 'until') {
+        unsupported(`statement modifier "${m.value}"`, m);
+      }
+    }
+    if (!isOp('}')) expect(';');
+    return s;
+  }
+
+  function expr(minBp = 0) {
+    let left = prefix();
+    for (;;) {
+      const t = peek();
+      const op = opText(t);
+      if (op === '++' || op === '--') { next(); left = { type: 'postfix', op, e: left, line: t.line }; continue; }
+      const bp = BINARY[op];
+      if (!bp || bp[0] < minBp) break;
+      next();
+      if (op === ',' || op === '=>') {
+        if (endOfList()) { left = asList(left); continue; } // trailing comma
+        left = { type: 'list', items: [...asList(left).items, expr(bp[1])] };
+        continue;
+      }
+      if (op === '?') {
+        const then = expr(0);
+        expect(':');
+        left = { type: 'cond', cond: left, then, else: expr(bp[1]), line: t.line };
+        continue;
+      }
+      const right = expr(bp[1]);
+      left = ASSIGN.has(op)
+        ? { type: 'assign', op, target: left, value: right, line: t.line }
+        : { type: 'binop', op, l: left, r: right, line: t.line };
+    }
+    return left;
+  }
+
+  const asList = n => n.type === 'list' ? n : { type: 'list', items: [n] };
+
+  function variable(t) {
+    if (t.sigil === '$' && !peek().space && (isOp('[') || isOp('{'))) {
+      const open = next().value;
+      if (open === '[') {
+        const index = expr(0);
+        expect(']');
+        return { type: 'elem', name: t.value, index, line: t.line };
+      }
+      // $h{bareword} is the string "bareword"
+      let key;
+      if (peek().type === 'ident' && toks[p + 1].type === 'op' && toks[p + 1].value === '}') key = { type: 'str', value: next().value };
+      else key = expr(0);
+      expect('}');
+      return { type: 'helem', name: t.value, key, line: t.line };
+    }
+    return { type: 'var', sigil: t.sigil, name: t.value, line: t.line };
+  }
+
+  function prefix() {
+    const t = next();
+    switch (t.type) {
+      case 'num': return { type: 'num', value: t.value };
+      case 'str': return t.interp ? interpolate(t.value, t.line) : { type: 'str', value: t.value.replace(/\\([\\'])/g, '$1') };
+      case 'var': return variable(t);
+      case 'regex': return { type: 'match', re: t.value, flags: t.flags, line: t.line };
+      case 'readline':
+        if (t.value !== '') unsupported(`<${t.value}>`, t);
+        return { type: 'readline', line: t.line };
+      case 'op':
+        if (t.value === '(') {
+          let e;
+          if (isOp(')')) { next(); e = { type: 'list', items: [] }; }
+          else {
+            const inner = expr(0);
+            expect(')');
+            e = inner.type === 'list' ? inner : { type: 'paren', e: inner };
+          }
+          if (!isOp('[')) return e;
+          next();
+          const index = expr(0);
+          expect(']');
+          return { type: 'lslice', list: e, index, line: t.line };
+        }
+        if (t.value === '-' || t.value === '!' || t.value === '+')
+          return { type: 'unop', op: t.value, e: expr(UNARY_BP), line: t.line };
+        if (t.value === '++' || t.value === '--')
+          return { type: 'prefix', op: t.value, e: expr(UNARY_BP), line: t.line };
+        break;
+      case 'ident': return call(t);
+    }
+    throw new PerlError(`syntax error near "${t.value ?? t.type}"`, t.line);
+  }
+
+  function call(t) {
+    const name = t.value;
+    if (NAMED_UNARY.has(name)) {
+      if (isOp('(')) { next(); const a = isOp(')') ? [] : [expr(0)]; expect(')'); return { type: 'call', name, args: a, line: t.line }; }
+      const ends = endOfList() || (peek().type === 'op' && BINARY[peek().value] && peek().value !== '-' && peek().value !== '+'); // abs -7
+      return { type: 'call', name, args: ends ? [] : [expr(NAMED_UNARY_BP)], line: t.line };
+    }
+    if (LIST_OPS.has(name)) {
+      const parens = isOp('(') && next();
+      let cmp = null;
+      if ((name === 'sort' || name === 'map') && isOp('{')) cmp = block();
+      let args = [];
+      if (parens) { if (!isOp(')')) args = asList(expr(0)).items; expect(')'); }
+      else if (!endOfList()) args = asList(expr(LIST_OP_BP)).items;
+      return { type: 'call', name, args, cmp, line: t.line };
+    }
+    unsupported(`function or bareword "${name}"`, t);
+  }
+
+  // "1: $x\n" -> concatenation of literal and variable parts.
+  function interpolate(s, line) {
+    const parts = [];
+    let lit = '';
+    const ESC = { n: '\n', t: '\t', r: '\r', 0: '\0', a: '\x07', e: '\x1b' };
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '\\') { const d = s[++i]; lit += ESC[d] ?? d; continue; }
+      if (c === '$') {
+        const m = /\{(\w+)\}|(\w+)/y;
+        m.lastIndex = i + 1;
+        const r = m.exec(s);
+        if (r) {
+          const after = i + 1 + r[0].length;
+          if (s[after] === '[' || s[after] === '{' || s.startsWith('->', after))
+            throw new PerlError('unsupported interpolation of subscripts', line);
+          if (lit) parts.push({ type: 'str', value: lit });
+          lit = '';
+          parts.push({ type: 'var', sigil: '$', name: r[1] ?? r[2], line });
+          i += r[0].length;
+          continue;
+        }
+      }
+      if (c === '@' && /[\w{]/.test(s[i + 1] ?? '')) throw new PerlError('unsupported array interpolation', line);
+      lit += c;
+    }
+    if (lit || !parts.length) parts.push({ type: 'str', value: lit });
+    // Even "$x" alone stays an interpolation: it makes a defined string out of undef.
+    return parts.length === 1 && parts[0].type === 'str' ? parts[0] : { type: 'interp', parts };
+  }
+
+  return program();
+}
+
+// ============================================================================
+// Values. Scalars are JS undefined | number | string.
+// ============================================================================
+
+function num(v) {
+  if (typeof v === 'number') return v;
+  if (v === undefined || v === '') return 0;
+  const m = /^\s*([+-]?(?:\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|inf(?:inity)?|nan))/i.exec(v);
+  if (!m) return 0;
+  const s = m[1].toLowerCase();
+  if (s.includes('inf')) return s.startsWith('-') ? -Infinity : Infinity;
+  if (s.includes('nan')) return NaN;
+  return Number(m[1]);
+}
+
+function str(v) {
+  if (typeof v === 'string') return v;
+  if (v === undefined) return '';
+  if (Number.isInteger(v) && Math.abs(v) < 1e21) return String(v);
+  if (v === Infinity) return 'Inf';
+  if (v === -Infinity) return '-Inf';
+  if (Number.isNaN(v)) return 'NaN';
+  let s = v.toPrecision(15); // Perl prints floats with %.15g
+  if (s.includes('e')) {
+    let [m, e] = s.split('e');
+    if (m.includes('.')) m = m.replace(/0+$/, '').replace(/\.$/, '');
+    const n = Number(e);
+    return `${m}e${n < 0 ? '-' : '+'}${String(Math.abs(n)).padStart(2, '0')}`;
+  }
+  if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s;
+}
+
+const truthy = v => !(v === undefined || v === '' || v === '0' || v === 0);
+
+// Perl's % works on integers and takes the sign of the right operand.
+function mod(a, b, line) {
+  a = Math.trunc(num(a)); b = Math.trunc(num(b));
+  if (b === 0) throw new PerlError('Illegal modulus zero', line);
+  const r = a % b;
+  return r !== 0 && (r < 0) !== (b < 0) ? r + b : r;
+}
+
+const regexCache = new Map();
+function toRegExp(src, flags, line) {
+  const key = src + '/' + flags;
+  let re = regexCache.get(key);
+  if (re) return re;
+  for (const f of flags) if (!'ims'.includes(f)) throw new PerlError(`unsupported regex flag "${f}"`, line);
+  if (/\$\w|@\w/.test(src.replace(/\\./g, ''))) throw new PerlError('unsupported interpolation in regex', line);
+  re = new RegExp(src, flags);
+  regexCache.set(key, re);
+  return re;
+}
+
+// ============================================================================
+// Interpreter: walks the AST.
+// ============================================================================
+
+class Interp {
+  constructor({ input = '', write = () => {}, taps = {} } = {}) {
+    this.scalars = new Map();
+    this.arrays = new Map();
+    this.hashes = new Map();
+    this.captures = [];
+    this.write = write;
+    this.taps = taps;
+    this.lines = input.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    this.lineNo = 0;
+  }
+
+  run(ast) { this.block(ast); }
+
+  block(b) { for (const s of b.body) this.statement(s); }
+
+  // Value of the last statement: a list for map blocks, a scalar for sort comparators.
+  blockValue(b, inList) {
+    let v = inList ? [] : undefined;
+    for (const s of b.body) {
+      if (s.type === 'expr') v = inList ? this.list(s.expr) : this.scalar(s.expr);
+      else { this.statement(s); v = inList ? [] : undefined; }
+    }
+    return v;
+  }
+
+  statement(s) {
+    this.line = s.line;
+    switch (s.type) {
+      case 'expr': this.scalar(s.expr); return;
+      case 'if': if (truthy(this.scalar(s.cond)) !== s.negate) this.block(s.body); return;
+      case 'while': while (truthy(this.scalar(s.cond))) this.block(s.body); return;
+      case 'foreach': {
+        const items = this.list(s.list);
+        const saved = this.scalars.get('_');
+        for (const v of items) { this.setScalar('_', v); this.block(s.body); }
+        this.scalars.set('_', saved);
+        return;
+      }
+    }
+    throw new PerlError(`unsupported statement ${s.type}`, s.line);
+  }
+
+  // ---- variables -----------------------------------------------------------
+
+  getScalar(name) { return /^\d+$/.test(name) ? this.captures[+name] : this.scalars.get(name); }
+
+  setScalar(name, v) {
+    if (/^\d+$/.test(name)) throw new PerlError(`Modification of a read-only value attempted ($${name})`, this.line);
+    this.scalars.set(name, v);
+    this.taps.write?.('$' + name, v, this.line);
+    return v;
+  }
+
+  array(name) {
+    let a = this.arrays.get(name);
+    if (!a) this.arrays.set(name, a = []);
+    return a;
+  }
+
+  setArray(name, items) {
+    items = items.slice(); // @a = @b = (...) must leave two separate arrays
+    this.arrays.set(name, items);
+    this.taps.write?.('@' + name, items.slice(), this.line);
+  }
+
+  hash(name) {
+    let h = this.hashes.get(name);
+    if (!h) this.hashes.set(name, h = new Map());
+    return h;
+  }
+
+  // Something assignable: { get(), set(v) }.
+  lvalue(n) {
+    switch (n.type) {
+      case 'paren': return this.lvalue(n.e);
+      case 'var':
+        if (n.sigil === '$') return { get: () => this.getScalar(n.name), set: v => this.setScalar(n.name, v) };
+        break;
+      case 'elem': {
+        const a = this.array(n.name);
+        let i = Math.trunc(num(this.scalar(n.index)));
+        if (i < 0) i += a.length;
+        if (i < 0) throw new PerlError('Modification of non-creatable array value attempted', n.line);
+        return { get: () => a[i], set: v => (a[i] = v) };
+      }
+      case 'helem': {
+        const h = this.hash(n.name), k = str(this.scalar(n.key));
+        return { get: () => h.get(k), set: v => (h.set(k, v), v) };
+      }
+    }
+    throw new PerlError(`unsupported assignment to ${n.type}${n.sigil ? ' ' + n.sigil : ''}`, n.line);
+  }
+
+  // ---- evaluation ------------------------------------------------------------
+
+  list(n) {
+    switch (n.type) {
+      case 'list': return n.items.flatMap(i => this.list(i));
+      case 'paren': return this.list(n.e);
+      case 'var':
+        if (n.sigil === '@') return this.array(n.name).slice();
+        break;
+      case 'readline': { // <> in list context reads the rest of the input
+        const rest = this.lines.slice(this.lineNo);
+        this.lineNo = this.lines.length;
+        return rest;
+      }
+      case 'match': {
+        const m = this.match(n);
+        if (!m) return [];
+        return m.length > 1 ? m.slice(1) : [1];
+      }
+      case 'binop':
+        if (n.op === '..') {
+          const a = Math.trunc(num(this.scalar(n.l))), b = Math.trunc(num(this.scalar(n.r)));
+          const out = [];
+          for (let i = a; i <= b; i++) out.push(i);
+          return out;
+        }
+        break;
+      case 'assign':
+        // In list context a list assignment yields what it assigned to, not the right side.
+        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).assigned;
+        break;
+      case 'cond': return truthy(this.scalar(n.cond)) ? this.list(n.then) : this.list(n.else);
+      case 'call':
+        if (n.name === 'sort' || n.name === 'map' || n.name === 'split') return this.call(n, 'list');
+        break;
+      case 'lslice': {
+        const items = this.list(n.list);
+        if (!items.length) return [];
+        return this.list(n.index).map(i => {
+          i = Math.trunc(num(i));
+          if (i < 0) i += items.length;
+          return items[i];
+        });
+      }
+    }
+    return [this.scalar(n)];
+  }
+
+  scalar(n) {
+    switch (n.type) {
+      case 'num': return n.value;
+      case 'str': return n.value;
+      case 'interp': return n.parts.map(p => str(this.scalar(p))).join('');
+      case 'var':
+        if (n.sigil === '$') return this.getScalar(n.name);
+        if (n.sigil === '@') return this.array(n.name).length;
+        if (n.sigil === '$#') return this.array(n.name).length - 1;
+        break;
+      case 'elem':
+      case 'helem': return this.lvalue(n).get();
+      case 'paren': return this.scalar(n.e);
+      case 'list': { let v; for (const i of n.items) v = this.scalar(i); return v; } // comma operator
+      case 'match': return this.match(n) ? 1 : '';
+      case 'readline': return this.lines[this.lineNo++];
+      case 'assign':
+        if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).count;
+        return this.assign(n);
+      case 'cond': return truthy(this.scalar(n.cond)) ? this.scalar(n.then) : this.scalar(n.else);
+      case 'unop': {
+        const v = this.scalar(n.e);
+        switch (n.op) {
+          case '-': return typeof v === 'string' && /^[A-Za-z_]/.test(v) ? '-' + v : -num(v);
+          case '+': return v;
+          case '!': return truthy(v) ? '' : 1;
+        }
+        break;
+      }
+      case 'postfix':
+      case 'prefix': {
+        const lv = this.lvalue(n.e);
+        const old = lv.get();
+        if (typeof old === 'string' && old !== '' && !/^\s*[-+]?[\d.]/.test(old) && n.op === '++')
+          throw new PerlError('unsupported magic string increment', n.line);
+        const nv = num(old) + (n.op === '++' ? 1 : -1);
+        lv.set(nv);
+        return n.type === 'prefix' ? nv : (old === undefined ? 0 : old);
+      }
+      case 'binop':
+        if (n.op === '..') break; // flip-flop
+        return this.binop(n.op, this.scalar(n.l), this.scalar(n.r), n);
+      case 'call': return this.call(n, 'scalar');
+      case 'lslice': { const r = this.list(n); return r[r.length - 1]; }
+    }
+    throw new PerlError(`unsupported ${n.type}${n.op ? ` "${n.op}"` : ''}${n.sigil ? ` ${n.sigil}` : ''} in scalar context`, n.line ?? this.line);
+  }
+
+  binop(op, a, b, n) {
+    switch (op) {
+      case '+': return num(a) + num(b);
+      case '-': return num(a) - num(b);
+      case '*': return num(a) * num(b);
+      case '/':
+        if (num(b) === 0) throw new PerlError('Illegal division by zero', n.line);
+        return num(a) / num(b);
+      case '%': return mod(a, b, n.line);
+      case '<': return num(a) < num(b) ? 1 : '';
+      case '<=>': { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? undefined : x < y ? -1 : x > y ? 1 : 0; }
+      case 'cmp': { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; }
+    }
+    throw new PerlError(`unsupported operator "${op}"`, n.line);
+  }
+
+  // Matches against $_; sets $1.. on success only, as Perl does.
+  match(n) {
+    const m = toRegExp(n.re, n.flags, n.line).exec(str(this.getScalar('_')));
+    if (m) this.captures = [...m];
+    return m;
+  }
+
+  isListTarget(t) { return t.type === 'list' || t.type === 'paren' || (t.type === 'var' && t.sigil === '@'); }
+
+  // (LIST) = ... and @a = ...; returns the right side's values (in scalar
+  // context Perl gives their count).
+  // Returns the right side's count (its scalar-context value) and what each target got (its list-context
+  // value); the targets are evaluated once, so subscripts like $a[$i++] don't run twice.
+  listAssign(n) {
+    const values = this.list(n.value);
+    if (n.target.type === 'var') { this.setArray(n.target.name, values); return { count: values.length, assigned: values.slice() }; }
+    const assigned = [];
+    let i = 0;
+    for (const t of n.target.type === 'paren' ? [n.target.e] : n.target.items) {
+      if (t.type === 'var' && t.sigil === '@') { this.setArray(t.name, values.slice(i)); assigned.push(...values.slice(i)); i = values.length; }
+      else { const lv = this.lvalue(t); lv.set(values[i++]); assigned.push(lv.get()); }
+    }
+    return { count: values.length, assigned };
+  }
+
+  assign(n) {
+    const lv = this.lvalue(n.target);
+    if (n.op === '=') return lv.set(this.scalar(n.value));
+    return lv.set(this.binop(n.op.slice(0, -1), lv.get(), this.scalar(n.value), n));
+  }
+
+  call(n, ctx) {
+    const arg = () => n.args.length ? this.scalar(n.args[0]) : this.getScalar('_');
+    switch (n.name) {
+      case 'defined': return arg() !== undefined ? 1 : '';
+      case 'int': return Math.trunc(num(arg()));
+      case 'abs': return Math.abs(num(arg()));
+      case 'say':
+      case 'print': {
+        const items = n.args.length ? n.args.flatMap(a => this.list(a)) : [this.getScalar('_')];
+        this.write(items.map(str).join('') + (n.name === 'say' ? '\n' : ''));
+        return 1;
+      }
+      case 'push': {
+        const [target, ...rest] = n.args;
+        if (!target || target.type !== 'var' || target.sigil !== '@') throw new PerlError('unsupported push target', n.line);
+        const a = this.array(target.name);
+        a.push(...rest.flatMap(r => this.list(r)));
+        return a.length;
+      }
+      case 'split': {
+        if (n.args.length) throw new PerlError('unsupported split with arguments', n.line);
+        // awk mode: split ' ', $_
+        const f = str(this.getScalar('_')).replace(/^\s+/, '').split(/\s+/);
+        while (f.length && f[f.length - 1] === '') f.pop();
+        return ctx === 'list' ? f : f.length;
+      }
+      case 'chomp': {
+        // chomp(@a = ...) assigns first, then chomps the array it assigned to.
+        let t = n.args[0];
+        if (t?.type === 'assign') { this.scalar(t); t = t.target; }
+        if (!t || t.type !== 'var' || t.sigil !== '@') throw new PerlError('unsupported chomp target', n.line);
+        let removed = 0;
+        const out = this.array(t.name).map(s => {
+          const x = str(s);
+          if (!x.endsWith('\n')) return s;
+          removed++;
+          return x.slice(0, -1);
+        });
+        this.setArray(t.name, out);
+        return removed;
+      }
+      case 'sort': {
+        if (ctx !== 'list') throw new PerlError('unsupported sort in scalar context', n.line);
+        const items = n.args.flatMap(a => this.list(a));
+        if (!n.cmp) return items.sort((x, y) => { x = str(x); y = str(y); return x < y ? -1 : x > y ? 1 : 0; });
+        const sa = this.scalars.get('a'), sb = this.scalars.get('b');
+        items.sort((x, y) => { this.scalars.set('a', x); this.scalars.set('b', y); return num(this.blockValue(n.cmp)); });
+        this.scalars.set('a', sa); this.scalars.set('b', sb);
+        return items;
+      }
+      case 'map': {
+        if (!n.cmp) throw new PerlError('unsupported map without a block', n.line);
+        const items = n.args.flatMap(a => this.list(a));
+        const saved = this.scalars.get('_');
+        const out = [];
+        for (const v of items) { this.setScalar('_', v); out.push(...this.blockValue(n.cmp, true)); }
+        this.scalars.set('_', saved);
+        return ctx === 'list' ? out : out.length;
+      }
+    }
+    throw new PerlError(`unsupported function "${n.name}"`, n.line);
+  }
+}
+
+// ============================================================================
+
+function run(source, { input = '', write, taps } = {}) {
+  let out = '';
+  new Interp({ input, taps, write: s => { out += s; write?.(s); } }).run(parse(source));
+  return out;
+}
+
+const Perl = { run, parse, PerlError };
+if (typeof module === 'object' && module.exports) module.exports = Perl;
+else root.Perl = Perl;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AoC 2026 in Perl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="star">★</span>
+    <div>
+      <h1>Advent of Code 2026</h1>
+      <p class="sub">Solved by a human, written in Perl by AI, run here by a Perl interpreter that grows a little every day</p>
+    </div>
+  </div>
+  <button id="theme" class="ghost" title="Toggle theme">◐</button>
+</header>
+
+<div class="layout">
+  <nav id="days" class="days" aria-label="Days"></nav>
+
+  <main id="main">
+    <section class="intro" id="intro">
+      <p>Pick a day.</p>
+    </section>
+
+    <section id="day" hidden>
+      <div class="day-head">
+        <h2 id="day-title"></h2>
+      </div>
+
+      <details class="panel puzzle" id="puzzle">
+        <summary>The puzzle</summary>
+        <div id="puzzle-text" class="puzzle-text"></div>
+      </details>
+
+      <div class="grid">
+        <article class="panel code-panel">
+          <div class="panel-head">
+            <span id="code-name" class="mono"></span>
+            <span id="code-stats" class="muted mono"></span>
+          </div>
+          <pre id="code" class="code"></pre>
+        </article>
+
+        <article class="panel run-panel">
+          <div class="panel-head"><span>Run</span><span id="rt-note" class="muted mono"></span></div>
+          <div id="blocks" class="chips" role="radiogroup" aria-label="Input"></div>
+          <div class="actions">
+            <button id="run" class="primary">Run</button>
+            <button id="run-all" class="ghost">Run all checks</button>
+          </div>
+          <table class="results" id="results">
+            <thead><tr><th>Input</th><th>Part 1</th><th>Part 2</th><th class="r">Time</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <pre id="output" class="output" aria-live="polite"></pre>
+        </article>
+      </div>
+
+      <article class="panel viz-panel" id="viz-panel" hidden>
+        <div class="panel-head">
+          <span>Watch it run</span>
+          <div class="viz-controls">
+            <button id="viz-play" class="ghost">Play</button>
+            <label class="muted">speed <input id="viz-speed" type="range" min="0" max="100" value="45"></label>
+            <span id="viz-pos" class="muted mono"></span>
+          </div>
+        </div>
+        <div id="viz" class="viz"></div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<script src="../runtime/perl.js"></script>
+<script src="data.js"></script>
+<script src="checks.js"></script>
+<script src="highlight.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
