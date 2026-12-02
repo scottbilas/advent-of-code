@@ -15,7 +15,7 @@ Verified on Linux (Ubuntu 24.04), except the LINQPad solvers, which need `lprun`
 | 2021 | Python / Jupyter | `python -m pytest` |
 | 2022 | TypeScript | `npm ci` once, then `npm test` |
 | 2023 | Julia | `julia --project=. -e 'using Pkg; Pkg.instantiate()'` once, then `julia --project=. runtests.jl` (in `2023/aoc`) |
-| 2024 | C# | `dotnet test aoc2024.csproj` (needs [OkTools](https://github.com/scottbilas/OkTools) cloned next to this repo) |
+| 2024 | C# | `dotnet test aoc2024.csproj` |
 | 2025 | LINQPad | `dotnet test tests` |
 | 2026 | Perl (+ JS runtime) | `uv run tools/test.py` (needs `uv`, `perl` and `node`; see `2026/README.md`) |
 | shared | C# | `dotnet test libutils.tests` |
