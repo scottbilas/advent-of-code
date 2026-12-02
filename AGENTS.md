@@ -23,7 +23,8 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      description to the current state, mark it ready for review, request a Copilot review
      (`gh pr edit <n> --add-reviewer @copilot`; it doesn't review on its own when a draft becomes ready)
      and start watching the PR.
-  4. Copilot reviews every push to a non-draft PR, so batch a task's commits into one push. Address
+  4. Copilot reviews every push to a non-draft PR, so batch a task's commits into one push. A force-push
+     (e.g. after a rebase or retarget) doesn't get one on its own, so request it again. Address
      its comments, which isn't necessarily agreeing: discuss with the user unless it's a simple change
      you strongly agree with. PR subscriptions can miss a Copilot review with no inline comments, so
      after each push also poll for its review (every ~30s, up to ~15 min) and report it promptly.
