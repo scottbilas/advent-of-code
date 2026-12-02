@@ -11,10 +11,15 @@ Writes <year>/results.json, one entry per day of the event:
 - parts: per puzzle part: correct, false (wrong answer), fail (crash, not run, or a wrong answer where
   that can't be told apart without parsing error text: go, c#-lp) or missing (not solved). Events
   have 25 days through 2024 and 12 from 2025; the last has one part.
-- lang: py, py-nb (Jupyter), c#, c#-lp (LINQPad), go, ts, jl.
-- ms: wall time of the day's run, including the runtime's startup; for go and c#, the test durations.
-  null if nothing came out correct.
+- lang: py, py-nb (Jupyter), c#, c#-lp (LINQPad), go, ts, jl, pl (Perl).
+- ms: wall time of the day's run, including the runtime's startup; for go and c#, the test durations; for pl,
+  native perl's run only. null if nothing came out correct.
 - note: optional, e.g. why a day wasn't run.
+
+Perl days (2026 on) also run through the year's own JS Perl interpreter, which must print the same answers or
+the part counts as a fail; that run is only a check and isn't timed.
+
+Every year folder needs an entry in YEARS: an uncovered one stops the run.
 
 Slow days run only with AOC_SLOW=1, and a year whose toolchain isn't available (e.g. lprun, which is
 Windows only) is skipped; either way, the previous results are kept.
@@ -350,6 +355,46 @@ def linq_2018():
     return linqpad_days(2018, scripts, lambda s: s.with_suffix('.txt'))
 
 
+def perl_days(year):
+    """Answers come from the promoted checks (tests/dayN.checks, the `input` block). Runs use the year's own
+    tools/aoclib.py, the same helpers as its test.py."""
+    spec = importlib.util.spec_from_file_location(f'aoclib_{year}', ROOT / str(year) / 'tools' / 'aoclib.py')
+    aoclib = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(aoclib)
+    for day in range(1, day_count(year) + 1):
+        solver = aoclib.solver(day)
+        if not solver.exists():
+            yield entry(year, day)
+            continue
+        checks = aoclib.ROOT / 'tests' / f'day{day}.checks'
+        block = next((b for b in aoclib.parse_checks(checks, day) if b.name == 'input'), None) if checks.exists() else None
+        if not block or not block.answers:
+            yield entry(year, day, 'pl', note='in progress')
+            continue
+        native, js = aoclib.native(solver, block.file), aoclib.js(solver, block.file)
+        parts, notes = [], []
+        for p in range(1, part_count(year, day) + 1):
+            want, have = block.answers.get(p), native.answers.get(p)
+            if want is None:
+                parts.append('missing')
+            elif native.exit:
+                parts.append('fail')
+            elif have != want:
+                parts.append('false')
+            elif js.exit or js.answers.get(p) != have:
+                parts.append('fail')
+                if not js.exit:
+                    notes.append(f'part {p}: JS runtime printed {js.answers.get(p, "nothing")}')
+            else:
+                parts.append('correct')
+        if js.exit and 'fail' in parts and not native.exit:
+            # cli.js prefixes its error with the script's path, which differs per machine
+            last = js.err.strip().splitlines()[-1] if js.err.strip() else f'exit {js.exit}'
+            notes.insert(0, f'JS runtime crashed: {last.split(": ", 1)[-1]}')
+        notes += [unrecorded(year, day, sum(1 for p in parts if p != 'missing'), parts)] if 'missing' in parts else []
+        yield entry(year, day, 'pl', native.ms, parts, '; '.join(n for n in notes if n) or None)
+
+
 YEARS = {
     2016: [('', lambda: python_days(2016))],
     2017: [('lprun', lambda: linq_2017_2019(2017))],
@@ -365,13 +410,14 @@ YEARS = {
         lambda s: ['julia', '--project=.', s.name], ROOT / '2023' / 'aoc'))],
     2024: [('dotnet', lambda: csharp_days(2024, 'aoc2024.csproj'))],
     2025: [('lprun', lambda: linqpad_2025_days(2025))],
+    2026: [('perl+node', lambda: perl_days(2026))],
 }
 
 
 def available(tool):
     if tool == 'jupyter':
         return importlib.util.find_spec('nbclient') is not None
-    return not tool or shutil.which(tool) is not None
+    return all(shutil.which(t) is not None for t in tool.split('+') if t)
 
 
 def load(year):
@@ -588,8 +634,10 @@ def readme():
         results_html(years, data, langs), '',
         '- **Days** link to their solvers; hover for the details.',
         "- **Language:** each year's main one is on the right (`c#-lp` = C# in LINQPad, `py-nb` = Jupyter).",
-        "- **Time:** how long the day's run took, including the runtime's startup (test durations for Go and C#). "
-        'Wrong answers in Go and LINQPad show as crashes.',
+        "- **Time:** how long the day's run took, including the runtime's startup (test durations for Go and C#; "
+        "native perl only for Perl). Wrong answers in Go and LINQPad show as crashes.",
+        "- **Perl** days also run in the year's own JavaScript Perl interpreter, which must give the same answers; "
+        "if it doesn't, the part shows as a crash.",
         '- **Source:** `python update_results.py` runs the solvers, writes each `<year>/results.json` (with notes on '
         'failures and the exact times), and redraws the grid.',
         '', END])
@@ -604,8 +652,12 @@ def readme():
 
 
 def main(args):
+    folders = {int(p.name) for p in ROOT.glob('20[0-9][0-9]') if p.is_dir()}
+    asked = {int(a) for a in args if a != '--readme'}
+    if uncovered := sorted((folders | asked) - set(YEARS)):
+        sys.exit(f'update_results.py has no runner for {", ".join(map(str, uncovered))}: add it to YEARS')
     if '--readme' not in args:
-        for year in [int(a) for a in args] or sorted(YEARS):
+        for year in sorted(asked) or sorted(YEARS):
             update(year)
     readme()
 
