@@ -90,7 +90,7 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 4. While it starts, open the puzzle for the user to read: `show_pane` with
    `pane` "file" and the puzzle's path. If the app won't open a file outside
    the session's folders, open it in its default app instead
-   (`Invoke-Item <path>`).
+   (`Invoke-Item` on Windows, `open` on macOS, `xdg-open` on Linux).
 5. Give the full paths of the puzzle and checks files. Point out the checks
    template's `-- p1 ?`: they fill in the sample's answer, and add their own
    blocks as they like (the format is explained at the top of the file).
@@ -142,14 +142,17 @@ Only when the user says so, and only when both parts are done:
 
 ### `loops` (after a promotion, or when asked)
 
-On the day's branch, in its worktree:
+On the day's branch, in its worktree. If the user already merged the day's PR,
+a merged PR takes no more commits: `git fetch`, then
+`git switch -c <year>-dayN-loops origin/dev`, and the loops get a draft PR of
+their own.
 
 1. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 2. `uv run ralph/loop.py site` — builds the day's visualization.
 3. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
    Then, from the repo root, `python update_results.py <year>` so the grid shows
    the day as passing in the JS runtime too, and commit the results files.
-4. Push to the day's PR. The site goes live when it's merged.
+4. Push to the day's PR (or open the loops' own). The site goes live when it's merged.
 
 Report each loop's pass lines as they finish. If a loop stops early (stuck,
 or edited a path it may not), stop and show the user why.
