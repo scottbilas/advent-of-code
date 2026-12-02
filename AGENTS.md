@@ -30,11 +30,14 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      after each push also poll for its review (every ~30s, up to ~15 min) and report it promptly.
   5. When the user says to merge: check that everything is done, all review threads are resolved and
      nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it
-     went through, say the session is ready to archive, and prefix the session title with "done: ".
+     went through, and prefix the session title with "done: ". Locally, `git fetch`, then
+     `git switch --detach origin/dev` and `git branch -D <branch>` (`-D` because a squash-merged branch
+     doesn't look merged; detach first because a worktree can't delete the branch it has checked out).
+     Then ask the user whether the session is done; on yes, archive it, which also removes its worktree.
 
   The user often just says "go". If it's unclear which step that means, don't guess: list the
   candidate next steps, each with the exact phrase to say.
-- A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file: e.g. 2026 promotions
-  are committed straight to `dev`, and its agent loops push their own branches.
+- A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file: e.g. 2026 runs each
+  day in its own worktree and branch (`2026-dayN`), with one PR per day.
 - When you can't do something yourself (e.g. delete a branch), give the user the exact command to do it.
 - Don't commit files that running solvers regenerates (e.g. 2018's images) or timing-only churn.
