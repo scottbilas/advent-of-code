@@ -35,4 +35,5 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
   candidate next steps, each with the exact phrase to say.
 - A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file: e.g. 2026 promotions
   are committed straight to `dev`, and its agent loops push their own branches.
+- When you can't do something yourself (e.g. delete a branch), give the user the exact command to do it.
 - Don't commit files that running solvers regenerates (e.g. 2018's images) or timing-only churn.
