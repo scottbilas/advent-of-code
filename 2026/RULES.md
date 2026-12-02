@@ -24,7 +24,7 @@ hosted.
 | Role | Where | Does | Never |
 |---|---|---|---|
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
-| **Orchestrator** | Claude Code session at the repo root, following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
+| **Orchestrator** | Claude Code session started in the main checkout, which moves into the day's worktree (`.claude/worktrees/2026-dayN`, branch `2026-dayN`), following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
 | **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the orchestrator | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
@@ -39,19 +39,21 @@ commit (below).
 
 I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
 
-1. **Start** (`/aoc start N`). It checks my adventofcode.com login
+1. **Start** (`/aoc start N`). It renames itself "2026 Day N Orchestrator" and
+   moves into the day's worktree, leaving the main checkout alone. It checks my adventofcode.com login
    (`tools/login.py`, which opens a browser window for me if the cookie has
    expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the
    puzzle text into my private folder as `~/.aoc-private/2026/dayN.md`, never
    into the repo, and the first time a starter `dayN.checks` there from the
-   puzzle's first example. It shows me the puzzle.
-2. **Solve.** I open the Solver session, describe the approach, and it writes
+   puzzle's first example. It shows me the puzzle and starts the Solver
+   session ("2026 Day N Solver") in the worktree's `aoc/`.
+2. **Solve.** I describe the approach in the Solver session, and it writes
    `aoc/dayN.solver.pl`. `/aoc check N` runs my checks; I pass on to the
    Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in.
 3. **Promote** (`/aoc promote N`, only when I say). My checks go to
    `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site
    data is rebaked, `update_results.py` redraws the results grid, and it's one
-   commit on `dev`: "2026 Day N". Until the
+   commit on `dev` (made on the day's branch and pushed to `dev`): "2026 Day N". Until the
    runtime catches up, the site shows that day's `unsupported …` error, which
    is fine. From then on the solution is **frozen**.
 4. **Loops** (`/aoc loops`). On a branch: the Runtime loop fixes the
