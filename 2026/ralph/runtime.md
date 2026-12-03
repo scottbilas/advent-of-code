@@ -12,9 +12,7 @@ Each pass:
 1. Run `uv run tools/test.py --last` (the newest day only; the full suite is
    slow). If its last line is `all green`, go to step 7.
 2. Take the **first** failure. A JS `unsupported …` error or a native/JS
-   mismatch tells you what the runtime needs next. A `dayN.solver.t` line is
-   the Solver's own tests, run in native perl only: never the runtime's job.
-   If one fails, stop and report it.
+   mismatch tells you what the runtime needs next.
 3. Make the smallest change to `runtime/perl.js` that fixes it, following real
    Perl semantics. Use `perl -e` to check how Perl behaves; don't guess. Add
    only what this failure needs, not the features next to it.

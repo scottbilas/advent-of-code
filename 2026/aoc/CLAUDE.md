@@ -75,10 +75,11 @@ say "1: ", $t + 0;
 
 ## Your tests
 
-Keep `dayN.solver.t` next to the solution, to pin down your own assumptions and catch your own bugs:
-small cases worked out by hand from the user's description. Empty and one-line input, boundaries,
-parsing quirks (trailing newline or not, blank lines, negative numbers). Add a case when you fix a bug,
-and run the tests after every change. The orchestrator's tools run it too, so it must pass.
+Not required, but encouraged: keep `dayN.solver.t` next to the solution, to pin down your own
+assumptions and catch your own bugs. Small cases worked out by hand from the user's description: empty
+and one-line input, boundaries, parsing quirks (trailing newline or not, blank lines, negative numbers).
+Add a case when you fix a bug, and run them when a change could break one. The repo's full test run
+includes them, so leave them passing.
 
 - Each case's input and expected answer come from reasoning about the description, never from the real
   input and never from numbers the user reports. Don't change code to make a number come out.
