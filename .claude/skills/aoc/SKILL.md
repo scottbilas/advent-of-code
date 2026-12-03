@@ -126,7 +126,9 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 5. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
    `use_worktree` false, `model` the current Haiku id, `effort` "medium",
-   `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
+   `permission_mode` "acceptEdits", `title` "<year> Day N Solver", `name`
+   "dayN-solver". Not auto mode: it drops wildcard interpreter allow rules
+   like `perl day*`, so every run would ask. Its `prompt` only says it
    is the Solver for day N and should wait for the user to describe the
    approach. Nothing about the puzzle, its samples or the checks goes in
    `prompt` or `background`. It already knows the Perl style and the rules from
