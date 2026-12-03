@@ -13,9 +13,7 @@ namespace Aoc2019
     {
         public static void Swap<T>(ref T left, ref T right)
         {
-            var temp = left;
-            left = right;
-            right = temp;
+            (left, right) = (right, left);
         }
 
         static byte[] k_On = { 0, 0, 0 };

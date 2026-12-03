@@ -20,3 +20,6 @@ indent_size = 2
 
 [*.go]
 indent_style = tab        ; https://github.com/golang/go/commit/014f3dcc837cb6789076cff4fccaa3bd221f823e
+
+[get]
+indent_size = 2
