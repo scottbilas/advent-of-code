@@ -83,10 +83,11 @@ changing code to keep them passing. So:
 - The Solver may run its own solution on any data I paste into the chat, and
   on the real input when I ask. The input gives nothing away, but it's built
   to stall a slow approach, and I often start with brute force.
-- The Solver keeps its own tests in `aoc/dayN.solver.t`: small cases it works
-  out from my description to check its assumptions and find its own bugs,
-  never from numbers I report. They're committed with the solution, and
-  `test` runs them (natively, untimed). `check` ignores them.
+- The Solver may keep its own tests in `aoc/dayN.solver.t`: small cases it
+  works out from my description to check its assumptions and find its own
+  bugs, never from numbers I report. They're committed with the solution.
+  Only the repo-wide run, `test --all`, runs them (natively, untimed). The
+  orchestrator, `check`, the loops and the site care only about the solution.
 - Enforcement: the Solver's session starts in `aoc/`, and
   `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`,
   the tools and the puzzle text. **Setup test:** on the first real day, ask
