@@ -42,8 +42,9 @@ and the part filled in:
 > file explain its format. For every example the puzzle gives in part K,
 > make sure the checks file has a `== NAME` block with the example's input
 > copied verbatim, followed by `-- pK ANSWER` with the answer the puzzle
-> states for it. Name new blocks `sample`, `sample2`, … in the order the
-> puzzle gives them, and put them before `== input`. If part K reuses an
+> states for it. Give each new block the first of `sample`, `sample2`, … not
+> already in the file, in the order the puzzle gives them, and put them
+> before `== input`. If part K reuses an
 > example that already has a block, add the `-- pK` line to that block
 > instead of a new block. If an example's answer uses different settings from
 > the real puzzle (say, 6 steps instead of 64), leave out its `-- pK` line and
