@@ -9,7 +9,7 @@ python = ">=3.11,<4.0"
 pipe = "^1.6.0"
 Pillow = ">=13"
 pytesseract = "^0.3.2"
-iteration_utilities = "^0.10.1"
+iteration_utilities = "^0.13"
 
 [tool.poetry.dev-dependencies]
 pudb = ">=2026.1"
