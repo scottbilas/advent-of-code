@@ -42,13 +42,14 @@ commit (below).
 I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
 
 1. **Start** (`/aoc start N`). It renames itself "↳ 2026 Day N Orchestrator" and
-   moves into the day's worktree, leaving the main checkout alone. It checks my adventofcode.com login
+   moves into the day's worktree, leaving the main checkout alone; that takes
+   effect when its turn ends, so I say "continue". Then it checks my adventofcode.com login
    (`tools/login.py`, which opens a browser window for me if the cookie has
    expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the
    puzzle text into my private folder as `~/.aoc-private/2026/dayN.md`, never
    into the repo, and the first time a starter `dayN.checks` there. It shows me
    the puzzle, then the Extractor adds the puzzle's examples to my checks, and
-   it starts the Solver session ("2026 Day N Solver") in the worktree's `aoc/`.
+   it starts the Solver session ("↳ 2026 Day N Solver") in the worktree's `aoc/`.
 2. **Solve.** I describe the approach in the Solver session, and it writes
    `aoc/dayN.solver.pl`. `/aoc check N` runs my checks; I pass on to the
    Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in, and the Extractor
