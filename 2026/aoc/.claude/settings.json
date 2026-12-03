@@ -3,6 +3,7 @@
   "model": "haiku",
   "effortLevel": "medium",
   "permissions": {
+    "defaultMode": "acceptEdits",
     "blockReadsOutsideWorkingDirectories": true,
     "allow": [
       "Bash(perl day*)",

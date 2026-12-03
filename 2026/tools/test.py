@@ -5,7 +5,8 @@
 """The cloud gate. Exits 0 only when everything is green.
 
 For every promoted day (tests/dayN.checks): native perl stdout == JS runtime
-stdout, both match the answers, nothing crashes and no answer is blank. Also
+stdout, both match the answers, nothing crashes and no answer is blank, and
+the Solver's own aoc/dayN.solver.t passes under native perl if there is one. Also
 runtime/t/*.pl (input t/NAME.in) must run cleanly with native == js, and
 web/data.js must be fresh.
 
@@ -59,6 +60,14 @@ def check_day(day: int) -> int:
                         print(f"     {k + ':':<8}{line}")
     finally:
         aoclib.cleanup(blocks)
+    if (t := script.with_suffix(".t")).is_file():
+        # the Solver's own tests: native only (Test::More isn't the runtime's job), and untimed
+        r = aoclib.native(t, None)
+        print(f"{'FAIL' if r.exit else 'ok':<4} day{day:<3} {t.name}")
+        if r.exit:
+            bad += 1
+            for line in (r.out + r.err).splitlines():
+                print(f"     {line}")
     return bad
 
 
