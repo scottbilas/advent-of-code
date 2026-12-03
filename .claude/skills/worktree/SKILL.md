@@ -15,13 +15,14 @@ checkout as the session's folder.
    good one, ask about the problem first.
 2. Retitle the chat `↳ <what it's for>` (`set_session_title` with `self`).
    The caller may give the title.
-3. `git fetch`, then
+3. `git fetch origin dev`, then
    `git worktree add --no-track .claude/worktrees/<slug> -b <slug> origin/dev`,
    run from the main checkout (the first line of `git worktree list`). Use
-   another base only if the user names one (don't ask). `--no-track` keeps the
-   branch from tracking `origin/dev`. Its first push is
-   `git push -u origin <slug>`. If the worktree already exists (e.g. a
-   restarted day), reuse it.
+   another base only if the user names one (don't ask), and fetch that one
+   instead. `--no-track` keeps the branch from tracking `origin/dev`. Its
+   first push is `git push -u origin <slug>`. If the worktree already exists
+   (e.g. a restarted day), reuse it only if it still has `<slug>` checked out;
+   if not, stop and tell the user rather than switching its branch.
 4. `change_directory` with the worktree's absolute path. The session only
    moves there when the turn ends, so stop: report the path, branch and base
    commit, and ask the user to say "continue". Do nothing else this turn.
