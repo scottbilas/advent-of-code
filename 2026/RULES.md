@@ -26,7 +26,7 @@ hosted.
 |---|---|---|---|
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
 | **Orchestrator** | Claude Code session started in the main checkout, which moves into the day's worktree (`.claude/worktrees/2026-dayN`, branch `2026-dayN`), following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
-| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs the solver on the real input or on data I paste | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs it on data I paste, on its own tests, and on the real input when I ask | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
 | **Extractor** | One-shot subagent of the orchestrator (Sonnet, medium effort), run by `start` and `part2` | Copies the puzzle's examples and the answers it states into my checks file, then reports "done" and the block names | Reports inputs or answers; touches answers I filled in; talks to the Solver |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the orchestrator | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
@@ -80,8 +80,13 @@ changing code to keep them passing. So:
   doesn't run it. What the Solver
   learns about a failure is whatever I choose to tell it: a sample, a wrong
   number, or just "wrong".
-- The Solver may run its own solution on the real input (the input gives
-  nothing away) and on any data I paste into the chat.
+- The Solver may run its own solution on any data I paste into the chat, and
+  on the real input when I ask. The input gives nothing away, but it's built
+  to stall a slow approach, and I often start with brute force.
+- The Solver keeps its own tests in `aoc/dayN.solver.t`: small cases it works
+  out from my description to check its assumptions and find its own bugs,
+  never from numbers I report. They're committed with the solution, and
+  `test` runs them (natively, untimed). `check` ignores them.
 - Enforcement: the Solver's session starts in `aoc/`, and
   `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`,
   the tools and the puzzle text. **Setup test:** on the first real day, ask
@@ -223,6 +228,7 @@ prints the result.
     CLAUDE.md           the Solver's standing instructions
     .claude/settings.json   Haiku, medium effort, and what it may not read
     dayN.solver.pl      frozen once promoted
+    dayN.solver.t       the Solver's own tests for it
     dayN.input.txt      committed (same as previous years)
     dayN.results.md     puzzle text, committed only at promotion
   tests/
