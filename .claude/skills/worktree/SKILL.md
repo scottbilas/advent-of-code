@@ -22,7 +22,9 @@ checkout as the session's folder.
    fetch it only if it's a remote branch. `--no-track` keeps the branch from tracking `origin/dev`. Its
    first push is `git push -u origin <slug>`. If the worktree already exists
    (e.g. a restarted day), reuse it only if it still has `<slug>` checked out;
-   if not, stop and tell the user rather than switching its branch.
+   if not, stop and tell the user rather than switching its branch. If only
+   the branch `<slug>` exists, ask whether to reopen it
+   (`git worktree add .claude/worktrees/<slug> <slug>`) or pick a new slug.
 4. `change_directory` with the worktree's absolute path. The session only
    moves there when the turn ends, so stop: report the path, branch and base
    commit, and ask the user to say "continue". Do nothing else this turn.

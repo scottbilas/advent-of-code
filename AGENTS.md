@@ -40,7 +40,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      doesn't look merged; detach first because a worktree can't delete the branch it has checked out).
      Then ask the user whether the session is done; on yes, archive it. Archiving removes only worktrees
      the app made. For one made with the `worktree` skill, first give the user `git worktree remove <path>` to run from
-     the main checkout once the session is archived.
+     the main checkout once every session in that worktree (e.g. a Solver too) is archived.
 
   The user often just says "go". If it's unclear which step that means, don't guess: list the
   candidate next steps, each with the exact phrase to say.
