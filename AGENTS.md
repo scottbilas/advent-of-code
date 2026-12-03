@@ -14,6 +14,13 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Remove dead code and leftovers when the design changes.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are
   skipped unless `AOC_SLOW=1`.
+- When the user asks for a worktree, give it and its branch the same readable slug (e.g.
+  `dependabot-combo`), never Claude Code's random default:
+  1. If the request doesn't say enough to pick a good slug, ask about the problem first.
+  2. Rename the chat to say what it's for (the default title often doesn't).
+  3. `git fetch`, then `git worktree add .claude/worktrees/<slug> -b <slug> origin/dev`, unless the user
+     named another base (don't ask).
+  4. Move the chat into it (`EnterWorktree` with its `path`) and confirm the branch, base and status.
 - Commit in reasonable groupings (per year or topic), on a descriptively named branch, one PR per feature.
   PR lifecycle:
   1. Rename auto-generated session branches (e.g. `ccr-…`), commit, push, and open a draft PR
