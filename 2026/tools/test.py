@@ -5,19 +5,21 @@
 """The cloud gate. Exits 0 only when everything is green.
 
 For every promoted day (tests/dayN.checks): native perl stdout == JS runtime
-stdout, both match the answers, nothing crashes and no answer is blank, and
-the Solver's own aoc/dayN.solver.t passes under native perl if there is one. Also
+stdout, both match the answers, nothing crashes and no answer is blank. Also
 runtime/t/*.pl (input t/NAME.in) must run cleanly with native == js, and
 web/data.js must be fresh.
 
 Usage:
-  test.py [<day>...]
-  test.py --last
+  test.py [--all] [<day>...]
+  test.py [--all] --last
 
 Options:
   --last  Only the newest promoted day (plus runtime/t and data.js): the quick
           check while working on a day. Run it without options for the full
           regression.
+  --all   Also the Solver's own tests, aoc/dayN.solver.t, in native perl only
+          and untimed. The repo-wide run uses this; the orchestrator and the
+          loops care only about the solutions, so they leave it off.
 """
 
 import sys
@@ -28,7 +30,7 @@ import aoclib
 import bake_site
 
 
-def check_day(day: int) -> int:
+def check_day(day: int, solver_tests: bool) -> int:
     path = aoclib.ROOT / "tests" / f"day{day}.checks"
     if not path.is_file():
         sys.exit(f"day {day} isn't promoted (no {path})")
@@ -60,8 +62,7 @@ def check_day(day: int) -> int:
                         print(f"     {k + ':':<8}{line}")
     finally:
         aoclib.cleanup(blocks)
-    if (t := script.with_suffix(".t")).is_file():
-        # the Solver's own tests: native only (Test::More isn't the runtime's job), and untimed
+    if solver_tests and (t := script.with_suffix(".t")).is_file():
         r = aoclib.native(t, None)
         print(f"{'FAIL' if r.exit else 'ok':<4} day{day:<3} {t.name}")
         if r.exit:
@@ -98,7 +99,7 @@ def main() -> int:
     days = [int(d) for d in args["<day>"]] or aoclib.promoted_days()
     if args["--last"]:
         days = days[-1:]
-    bad = sum(check_day(d) for d in days) + check_regressions()
+    bad = sum(check_day(d, args["--all"]) for d in days) + check_regressions()
 
     if bake_site.build() != (bake_site.read(bake_site.OUT) or ""):
         print("FAIL web/data.js is stale: run uv run tools/bake_site.py")
