@@ -118,9 +118,9 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 2. `uv run tools/get.py N`. It writes `aoc/dayN.input.txt`, the puzzle to
    `~/.aoc-private/<year>/dayN.md`, and (first time) `~/.aoc-private/<year>/dayN.checks`
    with only the format comments and `== input`.
-3. Open the puzzle for the user to read right away: `show_pane` with `pane`
-   "file" and the puzzle's path. If it doesn't open, stop as for the private
-   folder above.
+3. Open the puzzle for the user to read right away, then the checks file:
+   `show_pane` with `pane` "file" and each one's path. If one doesn't open,
+   stop as for the private folder above.
 4. Then start the Extractor (above) for part 1. It runs in the background.
 5. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
@@ -136,8 +136,8 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 7. Link the Solver session and tell the user to describe their part 1
    approach there. If Claude Code asks whether to trust that folder, they
    should say yes, or it will ask before every `perl` run.
-8. When the Extractor reports, pass on the block names, and ask the user to
-   look them over in the checks file.
+8. When the Extractor reports, show the checks file again so the pane has
+   its samples, pass on the block names, and ask the user to look them over.
 
 ### `check N` (optionally `--js`)
 
