@@ -41,7 +41,7 @@ commit (below).
 
 I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
 
-1. **Start** (`/aoc start N`). It renames itself "2026 Day N Orchestrator" and
+1. **Start** (`/aoc start N`). It renames itself "↳ 2026 Day N Orchestrator" and
    moves into the day's worktree, leaving the main checkout alone. It checks my adventofcode.com login
    (`tools/login.py`, which opens a browser window for me if the cookie has
    expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the
