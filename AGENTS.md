@@ -14,24 +14,8 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Remove dead code and leftovers when the design changes.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are
   skipped unless `AOC_SLOW=1`.
-- **Worktrees.** Make every worktree this way, whoever asks for it: the user, a skill such as `/aoc`, or
-  another session's brief. Don't use `EnterWorktree` or the app's own worktree option (`use_worktree`):
-  both pick random names, and after `EnterWorktree` the app still shows the main checkout as the
-  session's folder.
-  1. Pick a slug: a short readable name for the work (e.g. `dependabot-combo`), used for both the folder
-     and the branch. If the caller gives one (e.g. `/aoc`'s `2026-day3`), use it. If the request doesn't
-     say enough to pick a good one, ask about the problem first.
-  2. Retitle the chat `↳ <what it's for>` (see Session titles).
-  3. `git fetch`, then `git worktree add --no-track .claude/worktrees/<slug> -b <slug> origin/dev`, run
-     from the main checkout (the first line of `git worktree list`). Use another base only if the user
-     names one (don't ask). `--no-track` keeps the branch from tracking `origin/dev`. Its first push is
-     `git push -u origin <slug>`. If the worktree already exists (e.g. a restarted day), reuse it.
-  4. `change_directory` with the worktree's absolute path. The session only moves there when the turn
-     ends, so stop: report the path, branch and base commit, and ask the user to say "continue". Do
-     nothing else this turn.
-
-  To give the work its own new session instead: do steps 1 and 3 here, then `start_session` with `cwd`
-  the worktree's absolute path, `use_worktree` false, and a title starting with `↳ `.
+- **Worktrees.** Make every worktree with the `worktree` skill (`.claude/skills/worktree/`), whoever asks
+  for it: the user, another skill such as `/aoc`, or another session's brief.
 - **Session titles.** A session working in a worktree has a title starting with `↳ `. Keep that prefix
   first whenever the title changes, whoever changes it (e.g. `↳ 2026 Day 3 Orchestrator`,
   `↳ done: Worktree rules`).
@@ -55,7 +39,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      `git switch --detach origin/dev` and `git branch -D <branch>` (`-D` because a squash-merged branch
      doesn't look merged; detach first because a worktree can't delete the branch it has checked out).
      Then ask the user whether the session is done; on yes, archive it. Archiving removes only worktrees
-     the app made. For one made as above, first give the user `git worktree remove <path>` to run from
+     the app made. For one made with the `worktree` skill, first give the user `git worktree remove <path>` to run from
      the main checkout once the session is archived.
 
   The user often just says "go". If it's unclear which step that means, don't guess: list the
