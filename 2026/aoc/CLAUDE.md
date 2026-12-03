@@ -73,6 +73,8 @@ say "1: ", $t + 0;
 ## Parts
 
 - Write only the part the user describes. Part 2 starts after part 1 is done.
+- The user can't see part 2 until adventofcode.com accepts their part 1 answer. Don't ask about part 2
+  or mention it until they bring it up.
 - When adding part 2, keep part 1 working and printing its line.
 
 ## Replies

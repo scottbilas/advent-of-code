@@ -29,12 +29,45 @@ edits or shows a file there, add that folder to the session with
 the session's folders. If that fails, stop: say what failed and ask the user
 for help. Don't work around it (no opening files in another app).
 
+**The Extractor.** You never read the puzzle or the checks before promotion
+(see the year's `RULES.md`, hard line 1). A one-shot subagent does instead:
+it copies the puzzle's examples and the answers it states into the checks
+file. `start` and `part2` run it with the `Agent` tool: `subagent_type`
+"general-purpose", `model` "sonnet", `effort` "medium", `description`
+"Day N part K samples", and this `prompt`, with the absolute paths, the day
+and the part filled in:
+
+> You are the Extractor for Advent of Code day N, part K. Read the puzzle at
+> PUZZLE and the checks file at CHECKS; the comments at the top of the checks
+> file explain its format. For every example the puzzle gives in part K,
+> make sure the checks file has a `== NAME` block with the example's input
+> copied verbatim, followed by `-- pK ANSWER` with the answer the puzzle
+> states for it. Give each new block the first of `sample`, `sample2`, … not
+> already in the file, in the order the puzzle gives them, and put them
+> before `== input`. If part K reuses an
+> example that already has a block, add the `-- pK` line to that block
+> instead of a new block. If an example's answer uses different settings from
+> the real puzzle (say, 6 steps instead of 64), leave out its `-- pK` line and
+> say why after ` #` on its `==` line. Only add: keep the header comments,
+> `== input`, and every block and answer already there exactly as they are.
+> If one already there disagrees with the puzzle, leave it and name the block
+> in your report. Read and edit only those two files, and run nothing. Your
+> whole reply is one line, `done: ` and the names of the blocks you added
+> to or created (or `done: nothing to add`), or `failed: ` and the reason.
+> Never put example inputs, answers or anything else from the puzzle in your
+> reply: it goes to an agent that must not see them.
+
+Tell the user only the block names it reports. If it fails, tell them to
+add the samples by hand.
+
 ## Never
 
 - Write or edit `aoc/dayN.solver.pl`, or tell the user how to solve the
   puzzle unless they ask you directly.
 - Pass anything to the Solver. What the Solver learns (samples, wrong
   answers, hints) is the user's call, typed by the user in the Solver session.
+- Read the puzzle or the checks before promotion, other than to add an
+  answer the user tells you. The Extractor does the reading.
 - Commit or push anything from `~/.aoc-private/` before promotion: that's
   puzzle text and the user's checks.
 - Talk to adventofcode.com other than through `tools/get.py` and
@@ -54,9 +87,9 @@ The user's only thing to remember. Show this, then the next step:
 
 | Command | Does |
 |---|---|
-| `/aoc start N` | Day N's worktree, log in if needed, download, start the Solver, open the puzzle |
+| `/aoc start N` | Day N's worktree, log in if needed, download, open the puzzle, fill in its samples, start the Solver |
 | `/aoc check N` | Run the checks on the Solver's code (`--js`: in the JS runtime) |
-| `/aoc part2 N` | Fetch part 2's text once part 1 is accepted |
+| `/aoc part2 N` | Fetch part 2's text and its samples once part 1 is accepted |
 | `/aoc promote N` | Freeze the day: tests, puzzle text, site data, results grid; commit, push, open the day's draft PR |
 | `/aoc loops` | Runtime then Site loop on the day's branch, pushed to its PR |
 | `/aoc janitor` | The occasional cleanup loop |
@@ -85,8 +118,12 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
    there and wait for it to finish.
 2. `uv run tools/get.py N`. It writes `aoc/dayN.input.txt`, the puzzle to
    `~/.aoc-private/<year>/dayN.md`, and (first time) `~/.aoc-private/<year>/dayN.checks`
-   with the first example as a `sample` block.
-3. Start the Solver with `start_session`: `initiation` "user_asked",
+   with only the format comments and `== input`.
+3. Open the puzzle for the user to read right away, then the checks file:
+   `show_pane` with `pane` "file" and each one's path. If one doesn't open,
+   stop as for the private folder above.
+4. Then start the Extractor (above) for part 1. It runs in the background.
+5. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
    `use_worktree` false, `model` the current Haiku id, `effort` "medium",
    `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
@@ -94,15 +131,14 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
    approach. Nothing about the puzzle, its samples or the checks goes in
    `prompt` or `background`. It already knows the Perl style and the rules from
    `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
-4. While it starts, open the puzzle for the user to read: `show_pane` with
-   `pane` "file" and the puzzle's path. If it doesn't open, stop as for the
-   private folder above.
-5. Give the full paths of the puzzle and checks files. Point out the checks
-   template's `-- p1 ?`: they fill in the sample's answer, and add their own
-   blocks as they like (the format is explained at the top of the file).
-6. Link the Solver session and tell the user to describe their part 1
+6. Give the full paths of the puzzle and checks files. Say the samples are
+   being added to the checks; they can add blocks of their own as they like
+   (the format is explained at the top of the file).
+7. Link the Solver session and tell the user to describe their part 1
    approach there. If Claude Code asks whether to trust that folder, they
    should say yes, or it will ask before every `perl` run.
+8. When the Extractor reports, show the checks file again so the pane has
+   its samples, pass on the block names, and ask the user to look them over.
 
 ### `check N` (optionally `--js`)
 
@@ -115,8 +151,9 @@ they tell you the answer).
 ### `part2 N`
 
 Part 2 appears once part 1 is accepted. `uv run tools/get.py N` again (it
-re-downloads only the puzzle text), then show the user the new part. Remind
-them to add part 2 answers to their checks blocks.
+re-downloads only the puzzle text), then show the user the new part as in
+`start`. Then run the Extractor for part 2 and, when it reports, pass on the
+block names as in `start`.
 
 ### `promote N`
 
