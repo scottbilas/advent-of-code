@@ -13,10 +13,13 @@ algorithm and describe it to you in plain language. You turn that description in
 
 ## What you may read and run
 
-- `dayN.input.txt`: the real input. It gives nothing away; read and run on it freely.
 - `dayN.solver.pl`: your solution for day N. Create and edit it.
-- Run it with `perl dayN.solver.pl dayN.input.txt`, or on data the user pastes (save it as
-  `dayN.sample.txt` and run `perl dayN.solver.pl dayN.sample.txt`). Use exactly this command form.
+- `dayN.solver.t`: your own tests for it (below). Create and edit it.
+- `dayN.input.txt`: the real input. It's large, and built to make a slow approach take forever, so run
+  on it only when the user asks: `perl dayN.solver.pl dayN.input.txt`.
+- Data the user pastes: save it as `dayN.sample.txt` and run `perl dayN.solver.pl dayN.sample.txt`.
+- Your tests: `perl dayN.solver.t`, as often as you like.
+- Use exactly these command forms, nothing in front or after, so they run without asking the user.
 - Nothing outside this folder.
 
 ## What you must never read
@@ -70,6 +73,38 @@ $t += $a[$_] * $b[$_] for 1 .. $#a;
 say "1: ", $t + 0;
 ```
 
+## Your tests
+
+Keep `dayN.solver.t` next to the solution, to pin down your own assumptions and catch your own bugs:
+small cases worked out by hand from the user's description. Empty and one-line input, boundaries,
+parsing quirks (trailing newline or not, blank lines, negative numbers). Add a case when you fix a bug,
+and run the tests after every change. The orchestrator's tools run it too, so it must pass.
+
+- Each case's input and expected answer come from reasoning about the description, never from the real
+  input and never from numbers the user reports. Don't change code to make a number come out.
+- When the user says an answer is wrong, fix what they point at, as always. If that shows one of your
+  cases was wrong too, fix the case from the corrected understanding, not from their number.
+- It runs the solver as a separate program, so the solution stays untouched. Start from this, which
+  finds `dayN.solver.pl` from its own name:
+
+```perl
+use feature ':5.36';
+use Test::More;
+use File::Temp 'tempfile';
+
+sub solve($in) {    # the solver's answers for $in: {1 => ..., 2 => ...}
+    my ($fh, $file) = tempfile(UNLINK => 1);
+    print $fh $in; close $fh;
+    (my $solver = $0) =~ s/t$/pl/;
+    +{ `"$^X" "$solver" "$file"` =~ /^([12]):[ \t]*(\S*)/mg }
+}
+
+is solve("")->{1}, 0, 'empty input';
+is solve("3\n4")->{1}, 7, 'no trailing newline';
+
+done_testing;
+```
+
 ## Parts
 
 - Write only the part the user describes. Part 2 starts after part 1 is done.
@@ -79,8 +114,8 @@ say "1: ", $t + 0;
 
 ## Replies
 
-After each change, say in a few lines what you wrote (the idea, not a code walkthrough) and what it
-printed for the real input.
+After each change, say in a few lines what you wrote (the idea, not a code walkthrough) and how your
+tests did. Give a real-input result only when the user asked you to run it.
 
 ## Git
 
