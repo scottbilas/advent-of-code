@@ -25,7 +25,6 @@ to add it to the User-Agent.
 """
 
 import datetime
-import html
 import os
 import re
 import sys
@@ -64,16 +63,14 @@ def fetch(path: str) -> str:
         sys.exit(f"{e.code} from adventofcode.com for day/{path}{hint}")
 
 
-def puzzle_markdown(page: str) -> tuple[str, str | None]:
-    """<main> as markdown, plus the first example block for the checks template."""
+def puzzle_markdown(page: str) -> str:
+    """<main> as markdown."""
     main = re.search(r"(?is)<main>(.*)</main>", page) or sys.exit("no <main> in the puzzle page")
     main = re.sub(r"(?is)<script.*?</script>|<form.*?</form>|<p>[^<]*<span class=\"share\">.*?</p>", "", main[1])
     # markdownify drops <em> inside inline code, where AoC highlights the numbers that matter.
     main = re.sub(r"(?is)(?<!<pre>)<code>(.*?)</code>", lambda m: "<code>" + re.sub(r"(?i)</?em>", "*", m[1]) + "</code>", main)
     main = main.replace("\n</code></pre>", "</code></pre>")  # or the code block ends in a blank line
-    md = markdownify(main, heading_style="UNDERLINED", bullets="*").strip() + "\n"
-    pre = re.search(r"(?is)<pre><code>(.*?)</code></pre>", main)
-    return md, html.unescape(re.sub(r"<[^>]+>", "", pre[1])) if pre else None
+    return markdownify(main, heading_style="UNDERLINED", bullets="*").strip() + "\n"
 
 
 CHECKS_TEMPLATE = """\
@@ -86,11 +83,7 @@ CHECKS_TEMPLATE = """\
 # input file and has no lines of its own. Comments only up here, before the
 # first block.
 #
-# The sample below is the puzzle's first example, copied by get.py. Check it,
-# fill in the answer, and add blocks of your own as you go.
-
-== sample
-{sample}-- p1 ?
+# The /aoc skill adds the puzzle's examples as blocks. Add your own as you go.
 
 == input
 """
@@ -111,7 +104,7 @@ def main() -> int:
         inp.write_text(fetch(f"{day}/input"), encoding="utf-8", newline="\n")
         print(f"wrote {inp}")
 
-    md, sample = puzzle_markdown(fetch(str(day)))
+    md = puzzle_markdown(fetch(str(day)))
     aoclib.PRIVATE.mkdir(parents=True, exist_ok=True)
     puzzle = aoclib.PRIVATE / f"day{day}.md"
     puzzle.write_text(md, encoding="utf-8", newline="\n")
@@ -121,8 +114,7 @@ def main() -> int:
     if checks.is_file():
         print(f"have  {checks}")
     else:
-        sample = (sample or "").rstrip("\n") + "\n" if sample else ""
-        checks.write_text(CHECKS_TEMPLATE.format(day=day, sample=sample), encoding="utf-8", newline="\n")
+        checks.write_text(CHECKS_TEMPLATE.format(day=day), encoding="utf-8", newline="\n")
         print(f"wrote {checks}")
     return 0
 
