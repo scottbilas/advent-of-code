@@ -14,13 +14,11 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Remove dead code and leftovers when the design changes.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are
   skipped unless `AOC_SLOW=1`.
-- When the user asks for a worktree, give it and its branch the same readable slug (e.g.
-  `dependabot-combo`), never Claude Code's random default:
-  1. If the request doesn't say enough to pick a good slug, ask about the problem first.
-  2. Rename the chat to say what it's for (the default title often doesn't).
-  3. `git fetch`, then `git worktree add .claude/worktrees/<slug> -b <slug> origin/dev`, unless the user
-     named another base (don't ask).
-  4. Move the chat into it (`EnterWorktree` with its `path`) and confirm the branch, base and status.
+- **Worktrees.** Make every worktree with the `worktree` skill (`.claude/skills/worktree/`), whoever asks
+  for it: the user, another skill such as `/aoc`, or another session's brief.
+- **Session titles.** A session working in a worktree has a title starting with `↳ `. Keep that prefix
+  first whenever the title changes, whoever changes it (e.g. `↳ 2026 Day 3 Orchestrator`,
+  `↳ done: Worktree rules`).
 - Commit in reasonable groupings (per year or topic), on a descriptively named branch, one PR per feature.
   PR lifecycle:
   1. Rename auto-generated session branches (e.g. `ccr-…`), commit, push, and open a draft PR
@@ -37,10 +35,12 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      after each push also poll for its review (every ~30s, up to ~15 min) and report it promptly.
   5. When the user says to merge: check that everything is done, all review threads are resolved and
      nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it
-     went through, and prefix the session title with "done: ". Locally, `git fetch`, then
+     went through, and prefix the session title with "done: " (after any `↳ `). Locally, `git fetch`, then
      `git switch --detach origin/dev` and `git branch -D <branch>` (`-D` because a squash-merged branch
      doesn't look merged; detach first because a worktree can't delete the branch it has checked out).
-     Then ask the user whether the session is done; on yes, archive it, which also removes its worktree.
+     Then ask the user whether the session is done; on yes, archive it. Archiving removes only worktrees
+     the app made. For one made with the `worktree` skill, first give the user `git worktree remove <path>` to run from
+     the main checkout once every session in that worktree (e.g. a Solver too) is archived.
 
   The user often just says "go". If it's unclear which step that means, don't guess: list the
   candidate next steps, each with the exact phrase to say.

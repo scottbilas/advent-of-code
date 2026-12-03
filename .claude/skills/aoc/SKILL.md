@@ -104,15 +104,11 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 
 ### `start N`
 
-0. Set up the day's session:
-   - Rename this session to "<year> Day N Orchestrator" (`set_session_title`
-     with `self`).
-   - Unless the session is already in the day's worktree:
-     `git fetch origin dev`, then, from the main checkout,
-     `git worktree add .claude/worktrees/<year>-dayN -b <year>-dayN origin/dev`.
-     If the worktree already exists (a restarted day), skip that and reuse it.
-     Then move the session into it with `EnterWorktree` and its `path`. Don't
-     use `EnterWorktree` with a `name`: its branch name wouldn't match.
+0. Unless the session is already in the day's worktree, make it with
+   the `worktree` skill, with slug `<year>-dayN` and title
+   "↳ <year> Day N Orchestrator". That ends the turn; when the user says
+   "continue", carry on from step 1 only once the skill's check passes. If the session is already there, check it's
+   on branch `<year>-dayN`; if not, stop and tell the user.
 1. `uv run tools/login.py --check`. If the cookie is missing or expired, run
    `uv run tools/login.py`: a browser window opens; tell the user to log in
    there and wait for it to finish.
@@ -126,7 +122,7 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 5. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
    `use_worktree` false, `model` the current Haiku id, `effort` "medium",
-   `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
+   `title` "↳ <year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
    is the Solver for day N and should wait for the user to describe the
    approach. Nothing about the puzzle, its samples or the checks goes in
    `prompt` or `background`. It already knows the Perl style and the rules from
@@ -204,10 +200,9 @@ or edited a path it may not), stop and show the user why.
 
 Every few days (the rules suggest after days 4, 8 and 12), in a worktree of
 its own, never the day's (switching that one's branch would pull unmerged day
-work out from under the Solver): `git fetch origin dev`, then
-`git worktree add .claude/worktrees/<year>-janitor-N -b <year>-janitor-N origin/dev`
-from the main checkout and `EnterWorktree` with its `path`. There,
-`uv run ralph/loop.py janitor --max=5`, then `test.py` and `webcheck.py`, then
+work out from under the Solver). Make it with the `worktree` skill,
+with slug `<year>-janitor-N` and title "↳ <year> Janitor N". When the user
+says "continue" and the skill's check passes: `uv run ralph/loop.py janitor --max=5`, then `test.py` and `webcheck.py`, then
 push and open a draft PR into `dev`.
 
 ### `login`
