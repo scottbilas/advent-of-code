@@ -107,7 +107,8 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 0. Unless the session is already in the day's worktree, make it with
    the `worktree` skill, with slug `<year>-dayN` and title
    "↳ <year> Day N Orchestrator". That ends the turn; carry on from step 1
-   when the user says "continue".
+   when the user says "continue". If the session is already there, check it's
+   on branch `<year>-dayN`; if not, stop and tell the user.
 1. `uv run tools/login.py --check`. If the cookie is missing or expired, run
    `uv run tools/login.py`: a browser window opens; tell the user to log in
    there and wait for it to finish.
@@ -121,7 +122,7 @@ ago: `/aoc start 4`", or "Day 3 is promoted but the JS runtime can't run it yet:
 5. Start the Solver with `start_session`: `initiation` "user_asked",
    `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute),
    `use_worktree` false, `model` the current Haiku id, `effort` "medium",
-   `title` "<year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
+   `title` "↳ <year> Day N Solver", `name` "dayN-solver". Its `prompt` only says it
    is the Solver for day N and should wait for the user to describe the
    approach. Nothing about the puzzle, its samples or the checks goes in
    `prompt` or `background`. It already knows the Perl style and the rules from

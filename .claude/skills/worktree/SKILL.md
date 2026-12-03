@@ -18,14 +18,17 @@ checkout as the session's folder.
 3. `git fetch origin dev`, then
    `git worktree add --no-track .claude/worktrees/<slug> -b <slug> origin/dev`,
    run from the main checkout (the first line of `git worktree list`). Use
-   another base only if the user names one (don't ask), and fetch that one
-   instead. `--no-track` keeps the branch from tracking `origin/dev`. Its
+   another base only if the user names one (don't ask), exactly as named;
+   fetch it only if it's a remote branch. `--no-track` keeps the branch from tracking `origin/dev`. Its
    first push is `git push -u origin <slug>`. If the worktree already exists
    (e.g. a restarted day), reuse it only if it still has `<slug>` checked out;
    if not, stop and tell the user rather than switching its branch.
 4. `change_directory` with the worktree's absolute path. The session only
    moves there when the turn ends, so stop: report the path, branch and base
    commit, and ask the user to say "continue". Do nothing else this turn.
+5. On "continue", check that the session's folder is the worktree and
+   `git branch --show-current` is `<slug>`. If not, stop and tell the user
+   before doing anything there.
 
 To give the work its own new session instead: do steps 1 and 3 here, then
 `start_session` with `cwd` the worktree's absolute path, `use_worktree` false,
