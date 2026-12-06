@@ -13,8 +13,9 @@ checkout as the session's folder.
    used for both the folder and the branch. If the caller gives one (e.g.
    `/aoc`'s `2026-day3`), use it. If the request doesn't say enough to pick a
    good one, ask about the problem first.
-2. Retitle the chat `↳ <what it's for>` (`set_session_title` with `self`).
-   The caller may give the title.
+2. Retitle the chat with the `chat-title` skill: `worktree` (the session moves
+   there at the end of this turn) and `base: <what it's for>`. The caller may
+   give the base title.
 3. `git fetch origin dev`, then
    `git worktree add --no-track .claude/worktrees/<slug> -b <slug> origin/dev`,
    run from the main checkout (the first line of `git worktree list`). Use
@@ -34,4 +35,5 @@ checkout as the session's folder.
 
 To give the work its own new session instead: do steps 1 and 3 here, then
 `start_session` with `cwd` the worktree's absolute path, `use_worktree` false,
-and a title starting with `↳ `.
+and a title starting with the worktree marker `↳ `
+(`.claude/skills/chat-title/markers.md`).

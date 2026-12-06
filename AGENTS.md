@@ -16,13 +16,13 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
   skipped unless `AOC_SLOW=1`.
 - **Worktrees.** Make every worktree with the `worktree` skill (`.claude/skills/worktree/`), whoever asks
   for it: the user, another skill such as `/aoc`, or another session's brief.
-- **Session titles.** A session working in a worktree has a title starting with `↳ `. Keep that prefix
-  first whenever the title changes, whoever changes it (e.g. `↳ 2026 Day 3 Orchestrator`,
-  `↳ done: Worktree rules`).
+- **Session titles.** Set or change a session's title only with the `chat-title` skill
+  (`.claude/skills/chat-title/`), whoever asks for it. Its `markers.md` defines the trait markers around
+  the title (e.g. `↳ ✓ ♯49: Worktree rules`). A title given to `start_session` follows the same format.
 - Commit in reasonable groupings (per year or topic), on a descriptively named branch, one PR per feature.
   PR lifecycle:
   1. Rename auto-generated session branches (e.g. `ccr-…`), commit, push, and open a draft PR
-     summarizing the intent.
+     summarizing the intent. Put it in the title with the `chat-title` skill (`pr: <n>`).
   2. While it's a draft, iterate freely: commit and push without asking.
   3. When the user says to take it out of draft ("ship it", "complete the PR", ...), update the
      description to the current state, mark it ready for review, request a Copilot review
@@ -35,7 +35,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
      after each push also poll for its review (every ~30s, up to ~15 min) and report it promptly.
   5. When the user says to merge: check that everything is done, all review threads are resolved and
      nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it
-     went through, and prefix the session title with "done: " (after any `↳ `). Locally, `git fetch`, then
+     went through, and mark the session done with the `chat-title` skill (`done`). Locally, `git fetch`, then
      `git switch --detach origin/dev` and `git branch -D <branch>` (`-D` because a squash-merged branch
      doesn't look merged; detach first because a worktree can't delete the branch it has checked out).
      Then ask the user whether the session is done; on yes, archive it. Archiving removes only worktrees
