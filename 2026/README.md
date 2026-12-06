@@ -4,10 +4,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 
 ## Requirements
 
-`uv`, `perl`, `node` and `git` on the PATH. Install them with your OS's usual
-package manager. The browser-driving tools (`login.py`, `webcheck.py`) use an
-installed Edge or Chrome; with neither, run
-`uv run --with playwright==1.63.0 playwright install chromium` once.
+`uv`, `perl`, `node` and `git` on the PATH. Install them with your OS's usual package manager. The browser-driving tools (`login.py`, `webcheck.py`) use an installed Edge or Chrome; with neither, run `uv run --with playwright==1.63.0 playwright install chromium` once.
 
 ## Commands (run from `2026/`)
 
@@ -34,23 +31,12 @@ git add aoc/dayN.* tests/dayN.checks web/data.js && git commit -m "2026 Day N"
 
 ## Runtime
 
-`runtime/perl.js` is a single plain script: `window.Perl` in the browser and
-`require('./perl.js')` in Node. Inside it are a lexer, a parser and a
-tree-walking evaluator. Anything that isn't implemented yet fails with
-`unsupported <thing> at line N`. That error is what the next round of runtime
-work starts from.
+`runtime/perl.js` is a single plain script: `window.Perl` in the browser and `require('./perl.js')` in Node. Inside it are a lexer, a parser and a tree-walking evaluator. Anything that isn't implemented yet fails with `unsupported <thing> at line N`. That error is what the next round of runtime work starts from.
 
-`Perl.run(source, { input, write, taps })`: `taps.write(name, value, line)` is
-called on every scalar assignment (`"$x"`) and every whole-array assignment
-(`"@x"`, with a copy of the array). The visualizations are built on it.
+`Perl.run(source, { input, write, taps })`: `taps.write(name, value, line)` is called on every scalar assignment (`"$x"`) and every whole-array assignment (`"@x"`, with a copy of the array). The visualizations are built on it.
 
-`runtime/t/NAME.pl` (with an optional `NAME.in`) are regression scripts.
-`uv run tools/test.py` checks that the JS output matches native perl.
+`runtime/t/NAME.pl` (with an optional `NAME.in`) are regression scripts. `uv run tools/test.py` checks that the JS output matches native perl.
 
 ## Site
 
-`web/` is static and opens from `file://`. `web/data.js` is generated: never edit
-it, run `uv run tools/bake_site.py`. A day with `web/viz/dayN.js` gets a visualization. That
-file sets `AOC_VIZ[N] = { watch: [tap names], play(el, trace, { input, speed, onPos, onLine }) }`,
-where `trace` holds `[name, value, line]` for each watched write, and `play`
-returns `{ stop(), toggle() }`.
+`web/` is static and opens from `file://`. `web/data.js` is generated: never edit it, run `uv run tools/bake_site.py`. A day with `web/viz/dayN.js` gets a visualization. That file sets `AOC_VIZ[N] = { watch: [tap names], play(el, trace, { input, speed, onPos, onLine }) }`, where `trace` holds `[name, value, line]` for each watched write, and `play` returns `{ stop(), toggle() }`.
