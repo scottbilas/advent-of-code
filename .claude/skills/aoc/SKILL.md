@@ -176,7 +176,8 @@ Only when the user says so, and only when both parts are done:
    the loops fix that.
 5. On the day's branch, commit `aoc/dayN.*`, `tests/dayN.checks`,
    `web/data.js`, `<year>/results.json`, `README.md` and `results/`,
-   "<year> Day N". Push and open a draft PR into `dev` titled "<year> Day N".
+   "<year> Day N". Push and open a draft PR into `dev` titled "<year> Day N", and put it in
+   the session title with the `chat-title` skill (`pr: <n>`).
    From here the PR follows the lifecycle in `AGENTS.md`; it's squash-merged,
    so how many commits it has doesn't matter. The solution is frozen from here
    on.
