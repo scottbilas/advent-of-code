@@ -4,7 +4,7 @@ A session title is a **base title** wrapped in **markers** (single glyphs that s
 at a glance in the sidebar) and the session's **PR references**.
 
 ```
-<prefix markers> #<primary PR>: <base title> (+ #<other PR>, #<other PR>) <suffix markers>
+<prefix markers> ♯<primary PR>: <base title> (+ ♯<other PR>, ♯<other PR>) <suffix markers>
 ```
 
 - Markers are separated from each other and from the rest by one space.
@@ -13,7 +13,7 @@ at a glance in the sidebar) and the session's **PR references**.
 - The PR parts appear only when there are such PRs (below).
 - The base title is plain words, never starting or ending with a marker glyph or a PR reference.
 
-Examples: `↳ ✓ #53: Chat title marker skill (+ #49) ⧖`, `Why is day 7 slow`.
+Examples: `↳ ✓ ♯53: Chat title marker skill (+ ♯49) ⧖`, `Why is day 7 slow`.
 
 ## Markers
 
@@ -50,11 +50,13 @@ activity: the sidebar already sorts by activity, and an old session that's still
 
 ## PR references
 
-- **Primary**, `#N: ` before the base title: the PR the session is working on now, usually the one for
+`♯` is the music sharp (U+266F), not `#`: it's lighter in the sidebar.
+
+- **Primary**, `♯N: ` before the base title: the PR the session is working on now, usually the one for
   the branch checked out in its working directory (`gh pr view --json number,state`), else the one the
   app has bound to it (`get_status`). Merged or closed still counts while it's the session's current
   work.
-- **Others**, `(+ #N, #M)` after the base title, in ascending order: other PRs the session has opened or
+- **Others**, `(+ ♯N, ♯M)` after the base title, in ascending order: other PRs the session has opened or
   worked on (its other bound PRs, and ones it opened, pushed to or reviewed in the conversation). A PR
   only mentioned in passing doesn't count.
 
@@ -64,7 +66,7 @@ Only PRs in this repo; write the number alone, never a URL or `owner/repo#N`.
 
 To find the base title, repeatedly strip a known marker glyph (with or without a trailing U+FE0F) and its
 space from either end, and the legacy `done: ` from the front (so `↳ done: Worktree rules` parses to
-`Worktree rules`). Then strip a leading `#N: ` and a trailing `(+ #N, ...)`. Glyphs of retired markers
+`Worktree rules`). Then strip a leading `♯N: ` and a trailing `(+ ♯N, ...)`, also with the legacy `#`. Glyphs of retired markers
 stay in the strip list so old titles still parse.
 
 Retired glyphs: none yet.

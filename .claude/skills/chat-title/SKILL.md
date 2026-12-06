@@ -1,6 +1,6 @@
 ---
 name: chat-title
-description: Update this session's title with the trait markers and PR references in markers.md (worktree, done, old, #PR, ...), and on the user's request reconsider the title's words. Use when the user says "fix this chat name", "update the title", "mark this chat done" or similar, and wherever instructions say to set or mark the session title.
+description: Update this session's title with the trait markers and PR references in markers.md (worktree, done, old, ♯PR, ...), and on the user's request reconsider the title's words. Use when the user says "fix this chat name", "update the title", "mark this chat done" or similar, and wherever instructions say to set or mark the session title.
 ---
 
 # Chat title
