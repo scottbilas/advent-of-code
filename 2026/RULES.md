@@ -116,7 +116,6 @@ A block may give p1 only, p2 only, or both. Comments are allowed only before the
 - **Grows slowly:** each feature is added only when a promoted solution needs it. No speculative features, no "while I'm here, also add…".
 - Accuracy is measured, not assumed. The test is: for every promoted day, native `perl` output = runtime output = answers in `tests/dayN.checks`, on every block that has answers.
 - **Regression scripts:** `runtime/t/*.pl` (with an optional `NAME.in` as input) are checked by `test` against native `perl`, with no answers needed. Small scripts that pin down a fiddly bit of Perl behavior once it's implemented. Promoted days cover everything else.
-- **Copilot review:** `.github/instructions/solutions.instructions.md` tells Copilot not to review solutions, inputs, puzzle text or checks. It's an instruction, not a hard exclusion.
 - Expected sore spots, handled when they come up: 64-bit integers (JS numbers only have 53 exact bits), numeric vs string context, `sort` semantics, `sprintf`, the regex dialect, `local`.
 - The site gets visualization hooks from the interpreter ("taps" on sub calls, variable writes and so on), never from changes to the solution.
 
