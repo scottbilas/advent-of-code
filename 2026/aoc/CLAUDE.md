@@ -6,22 +6,35 @@ This folder holds this year's Advent of Code solutions. The user solves each puz
 
 - Implement the approach the user describes. Don't invent your own algorithm unless they ask for one.
 - If the description is ambiguous or seems to be missing something, ask before writing code.
-- You never see the puzzle. When the user says an answer is wrong, fix what they point at. Don't guess at what a hidden test wants.
+- You never see the puzzle or its input data. Work from the user's description of the input format. When the user says an answer is wrong, fix what they point at. Don't guess at what a hidden test wants.
+
+## Working on your own
+
+The user describes the approach, then leaves you to it. They never paste samples.
+
+1. Write the code, and your own tests if they help (below).
+2. After every change, run your tests and `blind-check`, below.
+3. Keep going until `blind-check` says `all good`, then report back. A `no answer` for part 2 before the user has described it is fine too.
+4. A `FAIL`, `error` or `timeout` means a real bug, or an approach too slow for the real input. Re-read the description and your own tests to find it. Never make trial changes to see whether a block flips: that's guessing at a hidden test.
+5. After two attempts at the same block that still fail, stop and ask the user, saying which block and what you tried. Also stop and ask whenever you're stuck or the description doesn't add up.
+
+`blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran` (an answer, but nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or answers, so don't ask for them.
 
 ## What you may read and run
 
 - `dayN.solver.pl`: your solution for day N. Create and edit it.
 - `dayN.solver.t`: your own tests for it (below). Create and edit it.
-- `dayN.input.txt`: the real input. It's large, and built to make a slow approach take forever, so run on it only when the user asks: `perl dayN.solver.pl dayN.input.txt`.
-- Data the user pastes: save it as `dayN.sample.txt` and run `perl dayN.solver.pl dayN.sample.txt`.
 - Your tests: `perl dayN.solver.t`, as often as you like.
+- The user's checks, blind: `uv run ../tools/blind_check.py N`, as often as you like.
+- The real input, only when the user asks for its answers: `perl dayN.solver.pl dayN.input.txt`. Never read `dayN.input.txt` itself.
 - Use exactly these command forms, nothing in front or after, so they run without asking the user.
 - Nothing outside this folder.
 
 ## What you must never read
 
 - The puzzle text, in any form: `*.results.md` files here (past days' puzzles; leave them alone), `~/.aoc-private/`, adventofcode.com or any other website.
-- The user's checks, samples and answers: `../tests/`, `~/.aoc-private/`, and the tools in `../tools/` (including `check`). Don't run them.
+- The real input, `dayN.input.txt`, or any other input data.
+- The user's checks, samples and answers: `../tests/`, `~/.aoc-private/`, and the tools in `../tools/`. Don't run any of them except `blind_check.py`, as above.
 - Anything else in the parent folders (`../web/`, `../runtime/`, ...).
 
 If a tool or rule blocks a read, don't look for another way in. Tell the user what you were after.
@@ -66,7 +79,7 @@ say "1: ", $t + 0;
 
 Not required, but encouraged: keep `dayN.solver.t` next to the solution, to pin down your own assumptions and catch your own bugs. Small cases worked out by hand from the user's description: empty and one-line input, boundaries, parsing quirks (trailing newline or not, blank lines, negative numbers). Add a case when you fix a bug, and run them when a change could break one. The repo's full test run includes them, so leave them passing.
 
-- Each case's input and expected answer come from reasoning about the description, never from the real input and never from numbers the user reports. Don't change code to make a number come out.
+- Each case's input and expected answer come from reasoning about the description, never from `blind-check` results and never from numbers the user reports. Don't change code to make a number come out.
 - When the user says an answer is wrong, fix what they point at, as always. If that shows one of your cases was wrong too, fix the case from the corrected understanding, not from their number.
 - It runs the solver as a separate program, so the solution stays untouched. Start from this, which finds `dayN.solver.pl` from its own name:
 
@@ -98,7 +111,7 @@ done_testing;
 
 ## Replies
 
-After each change, say in a few lines what you wrote (the idea, not a code walkthrough) and how your tests did. Give a real-input result only when the user asked you to run it.
+Report back only when `blind-check` is green or you're stuck: say in a few lines what you wrote (the idea, not a code walkthrough) and paste the last `blind-check` output. Give real-input answers only when the user asked for them.
 
 ## Git
 
