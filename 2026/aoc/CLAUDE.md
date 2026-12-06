@@ -25,16 +25,16 @@ The user describes the approach, then leaves you to it. They never paste samples
 - `dayN.solver.pl`: your solution for day N. Create and edit it.
 - `dayN.solver.t`: your own tests for it (below). Create and edit it.
 - Your tests: `perl dayN.solver.t`, as often as you like.
-- The user's checks, blind: `uv run ../tools/blind_check.py N`, as often as you like.
+- The user's checks, blind: `uv run blind_check.py N`, as often as you like.
 - The real input, only when the user asks for its answers: `perl dayN.solver.pl dayN.input.txt`. Never read `dayN.input.txt` itself.
 - Use exactly these command forms, nothing in front or after, so they run without asking the user.
-- Nothing outside this folder.
+- Nothing outside this folder. `blind_check.py` is the user's: don't edit it.
 
 ## What you must never read
 
 - The puzzle text, in any form: `*.results.md` files here (past days' puzzles; leave them alone), `~/.aoc-private/`, adventofcode.com or any other website.
 - The real input, `dayN.input.txt`, or any other input data.
-- The user's checks, samples and answers: `../tests/`, `~/.aoc-private/`, and the tools in `../tools/`. Don't run any of them except `blind_check.py`, as above.
+- The user's checks, samples and answers: `../tests/`, `~/.aoc-private/`, and the tools in `../tools/`. Don't run any of them.
 - Anything else in the parent folders (`../web/`, `../runtime/`, ...).
 
 If a tool or rule blocks a read, don't look for another way in. Tell the user what you were after.

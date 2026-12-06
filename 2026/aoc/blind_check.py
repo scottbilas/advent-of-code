@@ -20,10 +20,14 @@ Options:
 
 import subprocess
 import sys
+from pathlib import Path
 
 from docopt import docopt
 
-import aoclib
+# Lives in aoc/, not tools/: the Solver's settings deny tools/, and Claude Code checks a `uv run` script's path against
+# Read denies. Python's own import isn't subject to them.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import aoclib  # noqa: E402
 
 
 def status(want: str | None, have: str | None) -> str:
