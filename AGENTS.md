@@ -8,6 +8,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
   emulator).
 - No byte order marks in any file. `.githooks/pre-commit` rejects them; enable it per clone with
   `git config core.hooksPath .githooks`.
+- Don't hard-wrap markdown: each paragraph or list item goes on one line, and the viewer soft-wraps it. Hard wraps stair-step on narrow monitors.
 - Generated `*.gen.cs` files come from their `.tt` template: edit the template and regenerate with
   `t4 <name>.tt` (`dotnet tool install -g dotnet-t4`), never the output.
 - Comments only for surprising things and motivations. Never restate the code.
