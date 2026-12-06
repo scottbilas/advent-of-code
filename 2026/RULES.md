@@ -18,7 +18,7 @@ Everything runs on my Windows machine. The cloud is only where the site is hoste
 |---|---|---|---|
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
 | **Orchestrator** | Claude Code session started in the main checkout, which moves into the day's worktree (`.claude/worktrees/2026-dayN`, branch `2026-dayN`), following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
-| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs it on data I paste, on its own tests, and on the real input when I ask | Reads puzzle text or checks; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs its own tests and `blind-check` after every change until they're green, then reports; runs the real input when I ask | Reads puzzle text, checks or input data; visits adventofcode.com; tunes code to pass tests it can't see |
 | **Extractor** | One-shot subagent of the orchestrator (Sonnet, medium effort), run by `start` and `part2` | Copies the puzzle's examples and the answers it states into my checks file, then reports "done" and the block names | Reports inputs or answers; touches answers I filled in; talks to the Solver |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the orchestrator | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
@@ -33,7 +33,7 @@ Solving and the fun part (interpreter, website) meet in a single **promote** com
 I talk to the orchestrator in plain words or `/aoc` commands; it runs the tools.
 
 1. **Start** (`/aoc start N`). It renames itself "↳ 2026 Day N Orchestrator" and moves into the day's worktree, leaving the main checkout alone; that takes effect when its turn ends, so I say "continue". Then it checks my adventofcode.com login (`tools/login.py`, which opens a browser window for me if the cookie has expired), then runs `get.py N`: `aoc/dayN.input.txt` into the repo, the puzzle text into my private folder as `~/.aoc-private/2026/dayN.md`, never into the repo, and the first time a starter `dayN.checks` there. It shows me the puzzle, then the Extractor adds the puzzle's examples to my checks, and it starts the Solver session ("↳ 2026 Day N Solver") in the worktree's `aoc/`.
-2. **Solve.** I describe the approach in the Solver session, and it writes `aoc/dayN.solver.pl`. `/aoc check N` runs my checks; I pass on to the Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in, and the Extractor adds part 2's examples and answers.
+2. **Solve.** I describe the approach in the Solver session, and it writes `aoc/dayN.solver.pl`, checking itself with `blind-check` until it's green or stuck. `/aoc check N` shows me my checks with their values; I pass on to the Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in, and the Extractor adds part 2's examples and answers.
 3. **Promote** (`/aoc promote N`, only when I say). My checks go to `tests/dayN.checks`, the puzzle text to `aoc/dayN.results.md`, the site data is rebaked, `update_results.py` redraws the results grid, and it's committed on the day's branch, `2026-dayN`, with a draft pull request into `dev` ("2026 Day N"). From then on the solution is **frozen**.
 4. **Loops** (`/aoc loops`). On the same branch: the Runtime loop fixes the interpreter until day N and every earlier day pass, then the Site loop adds the day's visualization. They push to the day's pull request; I squash-merge it, which deploys. If I merge before the runtime catches up, the site shows that day's `unsupported …` error, which is fine, and the loops go on a new branch, `2026-dayN-loops`, with their own pull request.
 5. **Janitor** (`/aoc janitor`, occasionally). Cleans up on its own branch and pull request.
@@ -45,11 +45,11 @@ Days can lag behind on the site. Solving never waits for the loops.
 My checks change as I work toward an answer, and I don't want the agent quietly changing code to keep them passing. So:
 
 - Checks for unsolved days live **outside the repo**, in `~/.aoc-private/2026/dayN.checks`. Puzzle text goes in the same folder.
-- `check N` is **my** command (the orchestrator runs it for me). The Solver doesn't run it. What the Solver learns about a failure is whatever I choose to tell it: a sample, a wrong number, or just "wrong".
-- The Solver may run its own solution on any data I paste into the chat, and on the real input when I ask. The input gives nothing away, but it's built to stall a slow approach, and I often start with brute force.
+- `check N` is **my** command (the orchestrator runs it for me). The Solver doesn't run it.
+- `blind-check N` (`tools/blind_check.py`) is the Solver's. It runs every block of my checks, the real input included, and prints only `ok`, `FAIL`, `no answer`, `error` or `timeout` per block and part: never inputs, answers or stderr. A time limit per block (10s by default) stops a brute force that would stall on the real input. The Solver runs it after every change and reports to me when it's green or stuck. A failing block means re-reading my description for a real bug, never trial changes to make it flip; after two failed attempts at one block it asks me. Beyond that, what it learns about a failure is whatever I choose to tell it.
+- The Solver never reads input data, the real input or samples, and works only from my description of the format. It runs the real input only when I ask for its answers.
 - The Solver may keep its own tests in `aoc/dayN.solver.t`: small cases it works out from my description to check its assumptions and find its own bugs, never from numbers I report. They're committed with the solution. Only the repo-wide run, `test --all`, runs them (natively, untimed). The orchestrator, `check`, the loops and the site care only about the solution.
-- Enforcement: the Solver's session starts in `aoc/`, and `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`, the tools and the puzzle text. **Setup test:** on the first real day, ask the Solver to read those and make sure it can't.
-- Later idea, off by default: a `blind-check N` the Solver may run, which prints only `p1 ok / p2 FAIL` and no data. I'd enable it per day if I ever want it.
+- Enforcement: the Solver's session starts in `aoc/`, and `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`, the tools, the input and the puzzle text, and allows exactly one tool command, `blind-check`. **Setup test:** on the first real day, ask the Solver to read those and make sure it can't.
 
 ### Checks file format
 
@@ -144,7 +144,7 @@ A block may give p1 only, p2 only, or both. Comments are allowed only before the
     dayN.results.md     puzzle text, committed only at promotion
   tests/
     dayN.checks         committed only at promotion
-  tools/                login.py, get.py, check.py, test.py, bake_site.py, webcheck.py, aoclib.py
+  tools/                login.py, get.py, check.py, blind_check.py, test.py, bake_site.py, webcheck.py, aoclib.py
   ralph/                loop.py and one prompt per loop role
   runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
   web/                  the site; web/data.js (generated), web/viz/dayN.js
@@ -171,7 +171,7 @@ A block may give p1 only, p2 only, or both. Comments are allowed only before the
 
 ## Hard lines
 
-1. No agent reads a puzzle statement, sample answers or my checks before promotion, except the Extractor, which writes only to my checks file and reports nothing of their contents.
+1. No agent reads a puzzle statement, sample answers or my checks before promotion, except the Extractor, which writes only to my checks file and reports nothing of their contents. The Solver may run `blind-check`; it still never sees puzzle text, checks or input data.
 2. Nothing talks to adventofcode.com except `get.py`, run on my machine (by me, or by the orchestrator when I ask it to). No agent browses the site.
 3. After promotion, the solution and its checks don't change. The runtime has to handle the solution as written.
 4. A red `test` means the runtime is wrong, not the test.
