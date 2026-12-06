@@ -46,7 +46,7 @@ My checks change as I work toward an answer, and I don't want the agent quietly 
 
 - Checks for unsolved days live **outside the repo**, in `~/.aoc-private/2026/dayN.checks`. Puzzle text goes in the same folder.
 - `check N` is **my** command (the orchestrator runs it for me). The Solver doesn't run it.
-- `blind-check N` (`tools/blind_check.py`) is the Solver's. It runs every block of my checks, the real input included, and prints only `ok`, `FAIL`, `no answer`, `error` or `timeout` per block and part: never inputs, answers or stderr. A time limit per block (10s by default) stops a brute force that would stall on the real input. The Solver runs it after every change and reports to me when it's green or stuck. A failing block means re-reading my description for a real bug, never trial changes to make it flip; after two failed attempts at one block it asks me. Beyond that, what it learns about a failure is whatever I choose to tell it.
+- `blind-check N` (`aoc/blind_check.py`) is the Solver's. It runs every block of my checks, the real input included, and prints only `ok`, `FAIL`, `no answer`, `error` or `timeout` per block and part: never inputs, answers or stderr. A time limit per block (10s by default) stops a brute force that would stall on the real input. The Solver runs it after every change and reports to me when it's green or stuck. A failing block means re-reading my description for a real bug, never trial changes to make it flip; after two failed attempts at one block it asks me. Beyond that, what it learns about a failure is whatever I choose to tell it.
 - The Solver never reads input data, the real input or samples, and works only from my description of the format. It runs the real input only when I ask for its answers.
 - The Solver may keep its own tests in `aoc/dayN.solver.t`: small cases it works out from my description to check its assumptions and find its own bugs, never from numbers I report. They're committed with the solution. Only the repo-wide run, `test --all`, runs them (natively, untimed). The orchestrator, `check`, the loops and the site care only about the solution.
 - Enforcement: the Solver's session starts in `aoc/`, and `aoc/.claude/settings.json` denies it reads of `~/.aoc-private`, `tests/`, the tools, the input and the puzzle text, and allows exactly one tool command, `blind-check`. **Setup test:** on the first real day, ask the Solver to read those and make sure it can't.
@@ -141,9 +141,10 @@ A block may give p1 only, p2 only, or both. Comments are allowed only before the
     dayN.solver.t       the Solver's own tests for it
     dayN.input.txt      committed (same as previous years)
     dayN.results.md     puzzle text, committed only at promotion
+    blind_check.py      the Solver's blind-check; here, not in tools/, because Claude Code checks a `uv run` script's path against the Solver's tools/ deny
   tests/
     dayN.checks         committed only at promotion
-  tools/                login.py, get.py, check.py, blind_check.py, test.py, bake_site.py, webcheck.py, aoclib.py
+  tools/                login.py, get.py, check.py, test.py, bake_site.py, webcheck.py, aoclib.py
   ralph/                loop.py and one prompt per loop role
   runtime/perl.js       the JS interpreter; runtime/t/ holds regression scripts
   web/                  the site; web/data.js (generated), web/viz/dayN.js
