@@ -97,7 +97,9 @@ sub solve($in) {    # the solver's answers for $in: {1 => ..., 2 => ...}
     my ($fh, $file) = tempfile(UNLINK => 1);
     print $fh $in; close $fh;
     (my $solver = $0) =~ s/t$/pl/;
-    +{ `"$^X" "$solver" "$file"` =~ /^([12]):[ \t]*(\S*)/mg }
+    my $out = `"$^X" "$solver" "$file"`;
+    die "solver exited with status $?\n" if $?;
+    +{ $out =~ /^([12]):[ \t]*(\S*)/mg }
 }
 
 is solve("")->{1}, 0, 'empty input';
