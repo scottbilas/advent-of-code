@@ -18,7 +18,7 @@ Arguments (all optional):
 ## Steps
 
 1. `get_session` "self": the current title, `createdAt` and `prNumber`.
-2. Parse the current title into its base title (markers.md, "Parsing a title").
+2. Parse the current title into its base title and the PRs it lists (markers.md, "Parsing a title").
 3. Decide each marker and the PR references as markers.md says: declared by an argument, otherwise
    checked. Do the checks in one go (one shell call for the git and `gh` ones); this should take seconds.
 4. Choose the base title:

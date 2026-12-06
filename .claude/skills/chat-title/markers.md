@@ -58,7 +58,9 @@ activity: the sidebar already sorts by activity, and an old session that's still
   work.
 - **Others**, `(+ ♯N, ♯M)` after the base title, in ascending order: other PRs the session has opened or
   worked on (its other bound PRs, and ones it opened, pushed to or reviewed in the conversation). A PR
-  only mentioned in passing doesn't count.
+  only mentioned in passing doesn't count. Keep every PR the current title already lists, including a
+  former primary: the title is the only record that outlives a compacted conversation. Drop one only
+  when the user says so.
 
 Only PRs in this repo; write the number alone, never a URL or `owner/repo#N`.
 
