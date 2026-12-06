@@ -18,7 +18,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
   for it: the user, another skill such as `/aoc`, or another session's brief.
 - **Session titles.** Set or change a session's title only with the `chat-title` skill
   (`.claude/skills/chat-title/`), whoever asks for it. Its `markers.md` defines the trait markers around
-  the title (e.g. `↳ ✅ Worktree rules`). A title given to `start_session` follows the same format.
+  the title (e.g. `↳ ✓ Worktree rules`). A title given to `start_session` follows the same format.
 - Commit in reasonable groupings (per year or topic), on a descriptively named branch, one PR per feature.
   PR lifecycle:
   1. Rename auto-generated session branches (e.g. `ccr-…`), commit, push, and open a draft PR

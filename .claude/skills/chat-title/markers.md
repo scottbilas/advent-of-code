@@ -12,15 +12,15 @@ at a glance in the sidebar.
 - A marker is either present or absent: no counts, no variants.
 - The base title is plain words, never starting or ending with a marker glyph.
 
-Example: `↳ ✅ Repo instructions for chat titles 💤`.
+Example: `↳ ✓ Repo instructions for chat titles ⧖`.
 
 ## Markers
 
 | Order | Marker | Glyph | Side | Present when |
 |---|---|---|---|---|
 | 1 | worktree | `↳` (U+21B3) | prefix | The session works in a linked git worktree. |
-| 2 | done | `✅` (U+2705) | prefix | The session's work is finished, declared or inferred (below). |
-| 3 | old | `💤` (U+1F4A4) | suffix | The session was created more than 14 days ago. |
+| 2 | done | `✓` (U+2713) | prefix | The session's work is finished, declared or inferred (below). |
+| 3 | old | `⧖` (U+29D6) | suffix | The session was created more than 14 days ago. |
 
 The app already shows unread activity, a session's PR and whether it merged: don't add markers for those.
 
@@ -57,8 +57,8 @@ Retired glyphs: none yet.
 
 ## Adding a marker
 
-Add a row to the table with the next order number, a glyph no other marker uses (emoji-default, so it
-needs no U+FE0F; prefer one that reads at sidebar size), its side, and a "present when" a quick check of
+Add a row to the table with the next order number, a glyph no other marker uses (a subtle black-and-white
+text symbol, not a color emoji, that reads at sidebar size), its side, and a "present when" a quick check of
 session metadata, git state or the last few turns can decide. Then a section saying exactly how to decide
 it. Insert it wherever it reads best within its side and renumber, except that worktree always comes
 first.
