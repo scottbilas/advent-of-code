@@ -74,7 +74,7 @@ def puzzle_markdown(page: str) -> str:
 
 
 CHECKS_TEMPLATE = """\
-# Day {day} checks. Only check.py reads this; the Solver never sees it.
+# Day {day} checks. Only check.py reads this; the Solver sees only blind_check.py's ok/FAIL.
 #
 # "== name" starts a block. Every line after it, up to the next "==", is input,
 # taken verbatim ('#' is fine in there; trailing blank lines are dropped).

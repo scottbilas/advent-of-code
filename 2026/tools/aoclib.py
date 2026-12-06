@@ -94,17 +94,18 @@ class Run:
     err: str
 
 
-def run(cmd: list[str], env: dict | None = None) -> Run:
+def run(cmd: list[str], env: dict | None = None, timeout: float | None = None) -> Run:
+    """Raises subprocess.TimeoutExpired, with the child killed, past timeout seconds."""
     t = time.perf_counter()
-    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, env=env)
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, env=env, timeout=timeout)
     ms = int((time.perf_counter() - t) * 1000)
     out = p.stdout.decode("utf-8", "replace")
     answers = {int(m[1]): m[2] for m in re.finditer(r"^([12]):[ \t]*(.*?)[ \t]*$", out, re.M)}
     return Run(out, answers, ms, p.returncode, p.stderr.decode("utf-8", "replace"))
 
 
-def native(script: Path, inp: Path | None) -> Run:
-    return run(["perl", str(script)] + ([str(inp)] if inp else []), PERL_ENV)
+def native(script: Path, inp: Path | None, timeout: float | None = None) -> Run:
+    return run(["perl", str(script)] + ([str(inp)] if inp else []), PERL_ENV, timeout)
 
 
 def js(script: Path, inp: Path | None) -> Run:

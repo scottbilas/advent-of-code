@@ -14,6 +14,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 | `uv run tools/login.py [--check]` | orchestrator | Opens a browser window; I log in to adventofcode.com and it saves the `session` cookie to `~/.adventofcode.session`. `--check` tests the saved cookie without a browser |
 | `uv run tools/check.py N` | me | Runs `aoc/dayN.solver.pl` (native perl) against `~/.aoc-private/2026/dayN.checks`, or against `tests/dayN.checks` once promoted |
 | `uv run tools/check.py N --js` | me | The same, using the JS runtime |
+| `uv run tools/blind_check.py N` | Solver | The same, but prints only ok/FAIL/error/timeout per block and part, never values; 10s per block (`--timeout`) |
 | `uv run tools/test.py [--all] [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh. `--all` also runs the Solver's `aoc/dayN.solver.t` natively |
 | `uv run tools/bake_site.py` | me at promotion, or cloud | Bakes the promoted days into `web/data.js` |
 | `uv run tools/webcheck.py [N...]` | cloud | Opens the site headless from `file://`: no page errors, checks pass, viz plays to the end; saves screenshots |

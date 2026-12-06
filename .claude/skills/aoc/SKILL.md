@@ -58,13 +58,13 @@ For the next step, look at where things stand (as `status` does) and name the on
 3. Open the puzzle for the user to read right away, then the checks file: `show_pane` with `pane` "file" and each one's path. If one doesn't open, stop as for the private folder above.
 4. Then start the Extractor (above) for part 1. It runs in the background.
 5. Start the Solver with `start_session`: `initiation` "user_asked", `context` "fresh", `cwd` the worktree's `<year>/aoc` folder (absolute), `use_worktree` false, `model` the current Haiku id, `effort` "medium", `permission_mode` "acceptEdits", `title` "↳ <year> Day N Solver" (the worktree marker from `.claude/skills/chat-title/markers.md`), `name` "dayN-solver". Not auto mode: it drops wildcard interpreter allow rules like `perl day*`, so every run would ask. Its `prompt` only says it is the Solver for day N and should wait for the user to describe the approach. Nothing about the puzzle, its samples or the checks goes in `prompt` or `background`. It already knows the Perl style and the rules from `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
-6. Give the full paths of the puzzle and checks files. Say the samples are being added to the checks; they can add blocks of their own as they like (the format is explained at the top of the file).
-7. Link the Solver session and tell the user to describe their part 1 approach there. If Claude Code asks whether to trust that folder, they should say yes, or it will ask before every `perl` run.
+6. Give the full paths of the puzzle and checks files. Say the samples are being added to the checks; they can add blocks of their own as they like (the format is explained at the top of the file). The Solver runs every block itself with `blind_check.py`, which tells it only ok or FAIL, so there's no need to paste samples into its chat.
+7. Link the Solver session and tell the user to describe their part 1 approach there, including the input format (the Solver never sees the input). It reports back when its blind check is green or it's stuck. If Claude Code asks whether to trust that folder, they should say yes, or it will ask before every `perl` run.
 8. When the Extractor reports, show the checks file again so the pane has its samples, pass on the block names, and ask the user to look them over.
 
 ### `check N` (optionally `--js`)
 
-`uv run tools/check.py N` (add `--js` to run it with the JS runtime). Show the table as it is. Don't diagnose the solution unless asked, and don't contact the Solver. When a part is accepted on adventofcode.com, remind the user to add `-- pK ANSWER` under `== input` in the checks file (offer to add it if they tell you the answer).
+`uv run tools/check.py N` (add `--js` to run it with the JS runtime). Show the table as it is, with its values: this is the user's view, while the Solver checks itself blind. Don't diagnose the solution unless asked, and don't contact the Solver. When a part is accepted on adventofcode.com, remind the user to add `-- pK ANSWER` under `== input` in the checks file (offer to add it if they tell you the answer).
 
 ### `part2 N`
 

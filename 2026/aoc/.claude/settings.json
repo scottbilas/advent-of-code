@@ -7,7 +7,9 @@
     "blockReadsOutsideWorkingDirectories": true,
     "allow": [
       "Bash(perl day*)",
-      "PowerShell(perl day*)"
+      "PowerShell(perl day*)",
+      "Bash(uv run ../tools/blind_check.py *)",
+      "PowerShell(uv run ../tools/blind_check.py *)"
     ],
     "deny": [
       "Read(//**/tests/**)",
@@ -21,16 +23,15 @@
       "Read(~/.aoc-private/**)",
       "Edit(~/.aoc-private/**)",
       "Read(~/.adventofcode.session)",
+      "Read(**/*.input.txt)",
       "Read(**/*.results.md)",
       "Edit(**/*.results.md)",
       "WebFetch",
       "WebSearch",
       "Bash(curl *)",
       "Bash(wget *)",
-      "Bash(uv *)",
       "PowerShell(Invoke-WebRequest *)",
-      "PowerShell(Invoke-RestMethod *)",
-      "PowerShell(uv *)"
+      "PowerShell(Invoke-RestMethod *)"
     ]
   }
 }
