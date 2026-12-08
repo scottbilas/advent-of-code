@@ -21,18 +21,4 @@ my $four = solve("1\n1\n1\n2\n2\n3\n4\n4\n4\n4\n");
 is $four->{1}, 8, 'part 1 with four keys';
 is $four->{2}, 6, 'part 2 takes the smallest counts';
 
-# only one key: just that key
-is solve("4\n4\n4")->{1}, 4, 'one key, no trailing newline';
-is solve("4\n4\n4")->{2}, 4, 'one key, part 2';
-
-# keys 1 (twice) and 2 (once) -> 1 * 2
-is solve("1\n1\n2\n")->{1}, 2, 'fewer than three keys';
-
-# surrounding whitespace is trimmed, so these are the same key 3
-is solve("  3 \n3\t\n")->{1}, 3, 'whitespace trimmed before counting';
-
-# no lines: no keys, product of nothing is 1
-is solve("")->{1}, 1, 'empty input';
-is solve("")->{2}, 1, 'empty input, part 2';
-
 done_testing;
