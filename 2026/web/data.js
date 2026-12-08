@@ -28,6 +28,6 @@ window.AOC_DATA = [
       "source": "use feature ':5.36';\nuse List::Util 'min';\nchomp(@lines = <>);\n@grid = map { [map { $_ eq '#' } split //] } @lines;\n\n# is there a hash at row $r, column $c? a negative column would wrap, so guard it\nsub is_hash($r, $c) {\n    $c >= 0 && $grid[$r][$c]\n}\n\n# count the squares; part 1 only has z = 0, part 2 lets z run on to the edge\nsub count_squares($part2) {\n    $squares = 0;\n    for $r (0 .. $#grid) {\n        for $c (0 .. $#{$grid[$r]}) {\n            next unless is_hash($r, $c);\n            for $o (1 .. min($#{$grid[$r]} - $c, $#grid - $r)) {\n                for $z (0 .. ($part2 ? min($c, $#grid - $r - $o) : 0)) {\n                    $squares +=\n                         is_hash($r + $z, $c + $o)\n                      && is_hash($r + $o, $c - $z)\n                      && is_hash($r + $o + $z, $c + $o - $z);\n                }\n            }\n        }\n    }\n    $squares\n}\n\nsay \"1: \", count_squares(0);\nsay \"2: \", count_squares(1);\n",
       "title": "Foggy Forest",
       "year": 2026,
-      "viz": false
+      "viz": true
    }
 ];
