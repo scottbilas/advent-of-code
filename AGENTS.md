@@ -10,16 +10,25 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Comments only for surprising things and motivations. Never restate the code.
 - Remove dead code and leftovers when the design changes.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are skipped unless `AOC_SLOW=1`.
-- **Worktrees.** Make every worktree with the `worktree` skill (`.claude/skills/worktree/`), whoever asks for it: the user, another skill such as `/aoc`, or another session's brief.
-- **Session titles.** Set or change a session's title only with the `chat-title` skill (`.claude/skills/chat-title/`), whoever asks for it. Its `markers.md` defines the trait markers around the title (e.g. `↳ ✓ ♯49: Worktree rules`). A title given to `start_session` follows the same format.
-- Commit in reasonable groupings (per year or topic), on a descriptively named branch, one PR per feature. PR lifecycle:
-  1. Rename auto-generated session branches (e.g. `ccr-…`), commit, push, and open a draft PR summarizing the intent. Put it in the title with the `chat-title` skill (`pr: <n>`).
-  2. While it's a draft, iterate freely: commit and push without asking.
-  3. When the user says to take it out of draft ("ship it", "complete the PR", ...), update the description to the current state, mark it ready for review and start watching the PR. Then ask the user to review it: give the link and open its "Files changed" page (`<PR url>/files`) in the app's built-in browser. They are the reviewer, and no bot reviews are requested.
-  4. Address the user's review comments, on the PR or in chat. Batch the fixes into one push, then ask for another look.
-  5. When the user says to merge: check that everything is done, all review threads are resolved and nothing in the chat is a lingering todo or a decision/action for the user. Then squash-merge, confirm it went through, and mark the session done with the `chat-title` skill (`done`). Locally, `git fetch`, then `git switch --detach origin/dev` and `git branch -D <branch>` (`-D` because a squash-merged branch doesn't look merged; detach first because a worktree can't delete the branch it has checked out). Then ask the user whether the session is done; on yes, archive it. Archiving removes only worktrees the app made. For one made with the `worktree` skill, first give the user `git worktree remove <path>` to run from the main checkout once every session in that worktree (e.g. a Solver too) is archived.
-
-  The user often just says "go". If it's unclear which step that means, don't guess: list the candidate next steps, each with the exact phrase to say.
-- A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file: e.g. 2026 runs each day in its own worktree and branch (`2026-dayN`), with one PR per day.
-- When you can't do something yourself (e.g. delete a branch), give the user the exact command to do it.
+- **Session titles.** Set or change a session's title only with the `chat-title` skill (`.claude/skills/chat-title/`), whoever asks for it. Its `markers.md` defines the trait markers around the title (e.g. `↳ ✓ Worktree rules`).
+- A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file.
+- When you can't do something yourself, give the user the exact command to do it.
 - Don't commit files that running solvers regenerates (e.g. 2018's images) or timing-only churn.
+- Never read `2026/private/` (unsolved puzzles and the user's checks) except as the `/aoc` skill says.
+
+## How we work
+
+Everything is local. Three levels; the first unless the user asks for another.
+
+1. **Dev, the default.** Work and commit directly on `dev` in the main checkout, in reasonable groupings, without asking. Push only when the user says. Before any push, remind the user that local commits get cleaned up first (mistakes dropped, redundant ones folded together) and ask how they want that done.
+2. **A worktree, only when the user asks** (e.g. "move this to a worktree"): its own branch, squash-merged into `dev` when done. The Orchestrator makes, lands and removes it: follow the `orchestrator` skill. Never offer this level.
+3. **A pull request.** Not defined yet. Only if the user asks; never offer it.
+
+Several sessions share the main checkout, so there:
+
+- Commit only what this session changed: `git add -- <its new files>`, then `git commit -- <all its paths>`. Never `git add -A`, `git add .`, `commit -a` or a bare `git commit`: the index is shared.
+- Before committing, look at each path's diff. If it has a change this session didn't make, or you can't tell, stop and ask.
+- Never stash, reset, restore or delete changes that aren't this session's, never take the main checkout off `dev`, and never delete `.git/index.lock` (if one blocks you, wait and retry).
+- Don't offer or start new sessions, and give follow-ups as plain text. The only sessions started on purpose are the Orchestrator and the 2026 Solver.
+
+**The Orchestrator** is one long-lived session in the main checkout, titled `Orchestrator`, running the `orchestrator` skill. Only it makes, lands and removes worktrees, deletes branches and archives sessions. Other sessions ask it by `SendMessage`, quoting the user's words. These requests are the user's standing instruction, set here: act on them as the skill says.

@@ -10,7 +10,7 @@ Sets this session's title to its base title wrapped in the markers and PR refere
 Arguments (all optional):
 
 - marker names to declare present, e.g. `done`;
-- `base: <words>` to set the base title, e.g. `base: 2026 Day 3 Orchestrator`;
+- `base: <words>` to set the base title, e.g. `base: 2026 Day 3 Host`;
 - `pr: <N>` to set the primary PR, e.g. right after opening it.
 
 ## Steps

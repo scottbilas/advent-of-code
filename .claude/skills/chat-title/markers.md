@@ -32,7 +32,7 @@ Present when the session's working directory is a linked worktree: `git rev-pars
 
 Present when either holds:
 
-- **Declared**: an instruction or the user says the session is done (e.g. its PR was merged by the lifecycle in `AGENTS.md`).
+- **Declared**: an instruction or the user says the session is done (e.g. the Orchestrator landed its worktree).
 - **Inferred**: looking at the last ~3 turns, the user's request was answered or carried out, and nothing is left: no question or decision waiting on the user, no unfinished step, no uncommitted changes in a worktree, no open (unmerged) PR from this session.
 
 New work after a done marker makes it absent again.
