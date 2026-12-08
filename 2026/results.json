@@ -1,5 +1,5 @@
 [
-  {"day": 1, "lang": "pl", "ms": null, "parts": ["fail", "fail"], "note": "JS runtime crashed: unterminated /.../ at line 19"},
+  {"day": 1, "lang": "pl", "ms": 96, "parts": ["correct", "correct"]},
   {"day": 2, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 3, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 4, "lang": null, "ms": null, "parts": ["missing", "missing"]},

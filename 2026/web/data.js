@@ -8,6 +8,6 @@ window.AOC_DATA = [
       "source": "use feature ':5.36';\n\nchomp(@keys = <>);\n$count{$_}++ for @keys;\n\nsub product_of($dir) {\n    $p = 1;\n    $p *= $_\n        for (sort { $dir * ($count{$a} <=> $count{$b}) } keys %count)[0..2];\n    $p\n}\n\nsay \"1: \", product_of(-1);\nsay \"2: \", product_of(1);\n",
       "title": "Dusty Shed",
       "year": 2026,
-      "viz": false
+      "viz": true
    }
 ];
