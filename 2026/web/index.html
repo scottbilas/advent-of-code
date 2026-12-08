@@ -14,10 +14,11 @@
     <span class="star">★</span>
     <div>
       <h1>Advent of Code 2026</h1>
-      <p class="sub">Solved by a human, written in Perl by AI, run here by a Perl interpreter that grows a little every day</p>
+      <p class="sub">Human solves, AI writes Perl, <a href="https://github.com/scottbilas/advent-of-code/blob/dev/2026/runtime/perl.js" target="_blank" rel="noopener">a growing JS interpreter</a> runs it</p>
     </div>
   </div>
   <div class="themes" role="group" aria-label="Theme">
+    <a class="repo" href="https://github.com/scottbilas/advent-of-code" target="_blank" rel="noopener">GitHub ↗</a>
     <button class="ghost" data-t="" title="Match system">◐</button>
     <button class="ghost" data-t="light" title="Day">☀︎</button>
     <button class="ghost" data-t="dark" title="Night">☾</button>
@@ -28,20 +29,47 @@
   <nav id="days" class="days" aria-label="Days"></nav>
 
   <main id="main">
-    <section class="intro" id="intro">
-      <p>Pick a day.</p>
+    <section id="overview" hidden>
+      <div class="day-head"><h2>Every year so far</h2></div>
+      <div id="board" class="panel board"></div>
     </section>
 
     <section id="day" hidden>
       <div class="day-head">
         <h2 id="day-title"></h2>
         <a id="original" target="_blank" rel="noopener">Original by Eric Wastl ↗</a>
+        <a id="solution" target="_blank" rel="noopener">Solution on GitHub ↗</a>
       </div>
 
       <details class="panel puzzle" id="puzzle">
         <summary>The puzzle</summary>
         <div id="puzzle-text" class="puzzle-text"></div>
       </details>
+
+      <article class="panel viz-panel" id="viz-panel" hidden>
+        <div class="panel-head">
+          <span>Visualization</span>
+          <div class="viz-controls">
+            <span class="parts" role="group" aria-label="Part">
+              <button class="ghost" data-part="all" aria-pressed="true">All</button>
+              <button class="ghost" data-part="1">Part 1</button>
+              <button class="ghost" data-part="2">Part 2</button>
+              <button class="ghost" data-part="side">Side by side</button>
+            </span>
+          </div>
+        </div>
+        <div id="viz" class="viz"></div>
+        <div class="player">
+          <input id="viz-seek" class="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+          <div class="transport">
+            <button id="viz-back" title="Rewind" aria-label="Rewind"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6 3 12l8 6zM21 6l-8 6 8 6z"/></svg></button>
+            <button id="viz-play" title="Play or pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M7 5v14l12-7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+            <button id="viz-fwd" title="Fast forward" aria-label="Fast forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l8 6-8 6zM3 6l8 6-8 6z"/></svg></button>
+            <span id="viz-pos" class="muted mono"></span>
+            <label class="muted speed">speed <input id="viz-speed" type="range" min="0" max="100" value="45"></label>
+          </div>
+        </div>
+      </article>
 
       <div class="grid">
         <article class="panel code-panel">
@@ -64,6 +92,7 @@
             <button id="run" class="primary">Run</button>
             <button id="run-all" class="ghost">Run all checks</button>
           </div>
+          <div id="busy" class="busy muted" role="status" hidden>running…</div>
           <table class="results" id="results">
             <thead><tr><th>Input</th><th>Part 1</th><th>Part 2</th><th class="r">Time</th></tr></thead>
             <tbody></tbody>
@@ -71,24 +100,13 @@
           <pre id="output" class="output" aria-live="polite"></pre>
         </article>
       </div>
-
-      <article class="panel viz-panel" id="viz-panel" hidden>
-        <div class="panel-head">
-          <span>Watch it run</span>
-          <div class="viz-controls">
-            <button id="viz-play" class="ghost">Play</button>
-            <label class="muted">speed <input id="viz-speed" type="range" min="0" max="100" value="45"></label>
-            <span id="viz-pos" class="muted mono"></span>
-          </div>
-        </div>
-        <div id="viz" class="viz"></div>
-      </article>
     </section>
   </main>
 </div>
 
 <script src="../runtime/perl.js"></script>
 <script src="data.js"></script>
+<script src="results.js"></script>
 <script src="checks.js"></script>
 <script src="highlight.js"></script>
 <script src="app.js"></script>

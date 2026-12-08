@@ -80,7 +80,7 @@ Only when the user says so, and only when both parts are done:
 2. `uv run tools/get.py N` if the day has a part 2 and its text isn't in `private/dayN.md` yet. Then `uv run tools/promote.py N`, and write `aoc/dayN.puzzle.md` as under "The puzzle rewrite".
 3. `uv run tools/bake_site.py`, then `uv run tools/test.py --last` (just the new day; the loops run the full regression). Red is expected when the runtime lacks something the new solution uses; that's the Runtime loop's job, so note it and carry on. Anything else red: stop.
 4. From the repo root, `python update_results.py <year>`: it runs the year's solvers natively and in the JS runtime and redraws the results grid in the root README. The new day shows as failed if the runtime can't run it yet; the loops fix that.
-5. Commit "<year> Day N" on `dev`, with only these paths (as `AGENTS.md` says): `aoc/dayN.*`, `tests/dayN.checks.txt`, `web/data.js`, `<year>/results.json`, `README.md`, `results.svg` and `results/`. The user may optimize the solution later: then rebake, commit and run the loops again.
+5. Commit "<year> Day N" on `dev`, with only these paths (as `AGENTS.md` says): `aoc/dayN.*`, `tests/dayN.checks.txt`, `web/data.js`, `<year>/results.json`, `README.md`, `results.svg`, `results/` and `<year>/web/results.js`. The user may optimize the solution later: then rebake, commit and run the loops again.
 6. Offer to run the loops (below) for the day.
 
 ### The puzzle rewrite

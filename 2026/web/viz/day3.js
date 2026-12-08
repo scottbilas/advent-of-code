@@ -7,10 +7,8 @@
 (window.AOC_VIZ ??= {})[3] = {
   watch: ['@lines', '$squares', '$r', '$c'],
 
-  play(root, trace, { speed, onPos, onLine }) {
+  prepare: trace => {
     const rows = (trace.find(t => t[0] === '@lines')?.[1] ?? []).map(s => String(s).trimEnd());
-    const R = rows.length, C = Math.max(...rows.map(s => s.length));
-
     // a count that drops back is the start of part 2
     const seg = [[], []];
     let part = -1, prev = Infinity;
@@ -53,9 +51,15 @@
         steps.push({ part, count: lastCount, sqEnd: sq.length, scan, line });
       }
     });
-    if (!steps.length) { root.textContent = 'nothing to show'; return { stop() {}, toggle: () => false }; }
+    return { rows, sq, steps };
+  },
+
+  play(root, { rows, sq, steps }, { speed, onPos, onLine, part }) {
+    const R = rows.length, C = Math.max(...rows.map(s => s.length));
+    if (!steps.length) { root.textContent = 'nothing to show'; return { stop() {}, play() {}, seek() {} }; }
     const part1Total = steps.filter(s => s.part === 0).at(-1).count;
 
+    const [from, to] = part === 1 ? [0, steps.filter(s => s.part === 0).length] : part === 2 ? [steps.filter(s => s.part === 0).length, steps.length] : [0, steps.length];
     const canvas = document.createElement('canvas');
     root.append(canvas);
     const ctx = canvas.getContext('2d');
@@ -97,10 +101,10 @@
     addEventListener('resize', resize);
 
     const cell = (x, y) => [x * cs + cs / 2, y * cs + cs / 2]; // [row, col] to canvas-grid px
-    let p = 0, done = 0, playing = true, then = performance.now(), raf = 0, lastLine = null;
+    let p = from, done = 0, playing = true, then = performance.now(), raf = 0, lastLine = null;
 
     const draw = () => {
-      const i = Math.min(steps.length - 1, Math.floor(p));
+      const i = Math.min(to - 1, Math.floor(p));
       const st = steps[i], before = steps[Math.max(0, i - 1)];
       const frac = Math.min(1, p - i);
       const pr = [0, 1].map(k => before.scan[k] + (st.scan[k] - before.scan[k]) * frac);
@@ -182,7 +186,7 @@
         ctx.textAlign = 'left'; ctx.fillText(`part 1 found ${fmt(part1Total)}`, 0, 44);
       }
 
-      onPos(Math.floor(p), steps.length);
+      onPos(Math.floor(p) - from, to - from);
       if (st.line !== lastLine) { onLine(st.line); lastLine = st.line; }
     };
 
@@ -190,7 +194,7 @@
       const dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
       then = now;
       if (playing) {
-        if (p < steps.length) p = Math.min(steps.length, p + dt * speed());
+        if (p < to) p = Math.min(to, p + dt * speed());
         else done += dt;
       }
       draw();
@@ -200,11 +204,8 @@
 
     return {
       stop: () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
-      toggle: () => {
-        if (p >= steps.length) { p = done = 0; playing = true; }
-        else playing = !playing;
-        return playing;
-      },
+      play: on => { playing = on; },
+      seek: f => { p = from + f * (to - from); done = 0; },
     };
   },
 };

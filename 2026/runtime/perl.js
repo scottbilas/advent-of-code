@@ -7,7 +7,7 @@
 //
 // Anything not implemented throws PerlError("unsupported ...").
 
-(function (root) {
+(function perlRuntime(root) {
 'use strict';
 
 class PerlError extends Error {
@@ -1035,7 +1035,8 @@ function run(source, { input = '', write, taps } = {}) {
   return out;
 }
 
-const Perl = { run, parse, PerlError };
+// source: the site builds its worker from this, as a file:// page can't load one by URL
+const Perl = { run, parse, PerlError, source: `(${perlRuntime})(globalThis);` };
 if (typeof module === 'object' && module.exports) module.exports = Perl;
 else root.Perl = Perl;
 

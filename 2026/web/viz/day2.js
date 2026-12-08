@@ -5,7 +5,7 @@
 (window.AOC_VIZ ??= {})[2] = {
   watch: ['$program', '$steps', '$dist'],
 
-  play(root, trace, { speed, onPos, onLine }) {
+  play(root, trace, { speed, onPos, onLine, part }) {
     const CYCLE = 'roygbv';
     const COLORS = { r: '#e5484d', o: '#f76b15', y: '#f5c518', g: '#30a46c', b: '#3e63dd', v: '#8e4ec6' };
     const program = String(trace.find(t => t[0] === '$program' && t[1])?.[1] ?? '').trim();
@@ -23,7 +23,8 @@
         for (let len = (d - at2) % 6 || 6; at2 < d; at2 += len, len = 6) hops.push({ part: 2, from: at2, to: at2 + len, line });
       }
     }
-    if (!hops.length) { root.textContent = 'nothing to show'; return { stop() {}, toggle: () => false }; }
+    if (!hops.length) { root.textContent = 'nothing to show'; return { stop() {}, play() {}, seek() {} }; }
+    const [from, to] = part === 1 ? [0, hops.filter(h => h.part === 1).length] : part === 2 ? [hops.filter(h => h.part === 1).length, hops.length] : [0, hops.length];
     const end1 = at1, far = Math.max(at1, at2);
     const total = Object.fromEntries([...CYCLE].map(c => [c, program.split(c).length - 1]));
 
@@ -178,10 +179,10 @@
       }
     };
 
-    let p = 0, playing = true, then = performance.now(), raf = 0, lastLine = null;
+    let p = from, playing = true, then = performance.now(), raf = 0, lastLine = null;
 
     const draw = () => {
-      const i = Math.min(hops.length - 1, Math.floor(p));
+      const i = Math.min(to - 1, Math.floor(p));
       const hop = hops[i];
       const frac = Math.min(1, p - i);
       const pos = hop.from + (hop.to - hop.from) * frac;
@@ -200,14 +201,14 @@
       field(hop.part, pos, frac === 1 ? null : hop.to, col);
       map(hop.part, pos, col);
 
-      onPos(Math.floor(p), hops.length);
+      onPos(Math.floor(p) - from, to - from);
       if (hop.line !== lastLine) { onLine(hop.line); lastLine = hop.line; }
     };
 
     const frame = now => {
       const dt = Math.max(0, Math.min(0.1, (now - then) / 1000)); // the first frame can predate `then`
       then = now;
-      if (playing) p = Math.min(hops.length, p + dt * speed());
+      if (playing) p = Math.min(to, p + dt * speed());
       draw();
       raf = requestAnimationFrame(frame);
     };
@@ -215,11 +216,8 @@
 
     return {
       stop: () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
-      toggle: () => {
-        if (p >= hops.length) { p = 0; playing = true; }
-        else playing = !playing;
-        return playing;
-      },
+      play: on => { playing = on; },
+      seek: f => { p = from + f * (to - from); },
     };
   },
 };

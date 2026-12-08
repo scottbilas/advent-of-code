@@ -71,7 +71,7 @@ def main() -> int:
             errors.clear()
             page.goto(f"{url}#day{day}")
             page.reload()
-            page.wait_for_selector("#results tbody tr", timeout=10_000)
+            page.wait_for_selector("#results tbody tr", timeout=30_000)
             has_viz = page.evaluate("!document.querySelector('#viz-panel').hidden")
             viz_done = None
             if has_viz:
@@ -86,6 +86,7 @@ def main() -> int:
             shot = shots / f"day{day}.png"
             page.screenshot(path=shot, full_page=True)
             page.click("#run-all")
+            page.wait_for_function("document.querySelectorAll('#results tbody tr').length === document.querySelectorAll('.chip').length", timeout=60_000)
             rows = page.eval_on_selector_all(
                 "#results tbody tr",
                 "trs => trs.map(tr => ({ text: tr.innerText.replace(/\\t/g, '  '), bad: !!tr.querySelector('td.bad') }))")

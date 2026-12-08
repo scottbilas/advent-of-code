@@ -660,7 +660,11 @@ def readme():
     GRID.mkdir()
 
     rows = grid_rows(years, data, langs)
-    WHOLE.write_text(whole_svg(rows), encoding='utf-8', newline='\n')
+    whole = whole_svg(rows)
+    WHOLE.write_text(whole, encoding='utf-8', newline='\n')
+    # The year sites inline the grid, so it follows their theme. A script, because they also run from file://.
+    for web in ROOT.glob('2*/web'):
+        (web / 'results.js').write_text(f'window.AOC_BOARD = {json.dumps(whole)};\n', encoding='utf-8', newline='\n')
     grid = '<p>\n' + '<br>\n'.join(''.join(map(grid_image, row)) for row in rows) + '\n</p>'
 
     block = '\n'.join([

@@ -6,13 +6,13 @@
 (window.AOC_VIZ ??= {})[1] = {
   watch: ['$_', '$p'],
 
-  play(root, trace, { speed, onPos, onLine }) {
+  play(root, trace, { speed, onPos, onLine, part }) {
     // The reading loop is the first $_ write, and it's the only one on its line.
     const readLine = trace.find(([n]) => n === '$_')?.[2];
     const pLines = trace.filter(([n]) => n === '$p').map(([, , l]) => l);
     if (readLine === undefined || !pLines.length) {
       root.textContent = 'nothing to show';
-      return { stop() {}, toggle: () => false };
+      return { stop() {}, play() {}, seek() {} };
     }
 
     // A $p write on the factor line multiplies; the one on the other line starts a part.
@@ -23,12 +23,12 @@
     const reads = trace.filter(([n, , l]) => n === '$_' && l === readLine)
       .map(([, v, l]) => ({ kind: 'id', id: v.replace(/\s+$/, ''), line: l }));
     const products = [];
-    let part = 0, item = null;
+    let nth = 0, item = null;
     for (const [n, v, l] of trace) {
       if (n === '$_') { if (l !== readLine) item = v; }
       else if (n === '$p') {
-        if (l !== factorLine) { part++; products.push({ kind: 'reset', part, line: l }); }
-        else products.push({ kind: 'factor', part, id: item, value: Number(v), line: l });
+        if (l !== factorLine) { nth++; products.push({ kind: 'reset', part: nth, line: l }); }
+        else products.push({ kind: 'factor', part: nth, id: item, value: Number(v), line: l });
       }
     }
 
@@ -37,18 +37,22 @@
     const firstSeen = [...counts.keys()];
     const sortedBy = dir => firstSeen.slice().sort((a, b) => dir * (counts.get(b) - counts.get(a)));
     const sortLine = part => products.find(b => b.part === part)?.line ?? readLine;
+    const RATE = 8; // beats per step: one ID line is one beat, so 2000 steps/s finishes the input in under a second
+    const SORT_BEATS = 120; // a slide takes this many beats: half a second at the default speed
+    // both parts need the whole list read, so a view of one part starts with the reading too
+    const solve = (nth, dir, label) => [
+      { kind: 'sort', order: sortedBy(dir), label, line: sortLine(nth) },
+      ...Array(SORT_BEATS).fill({ kind: 'hold', line: sortLine(nth) }),
+      ...products.filter(b => b.part === nth),
+    ];
     const beats = [
       ...reads,
-      { kind: 'sort', order: sortedBy(1), label: 'most read first', line: sortLine(1) },
-      ...products.filter(b => b.part === 1),
-      { kind: 'sort', order: sortedBy(-1), label: 'least read first', line: sortLine(2) },
-      ...products.filter(b => b.part === 2),
+      ...(part === 2 ? [] : solve(1, 1, 'most read first')),
+      ...(part === 1 ? [] : solve(2, -1, 'least read first')),
     ];
 
     const N = counts.size;
     const maxCount = Math.max(...counts.values());
-    const RATE = 8; // beats per step: one ID line is one beat, so 2000 steps/s finishes the input in under a second
-    const SORT_BEATS = 120; // a slide takes this many beats: half a second at the default speed
 
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     const fmt = v => v.toLocaleString('en-US');
@@ -57,7 +61,7 @@
     root.append(canvas);
     const ctx = canvas.getContext('2d');
     let W = 0, H = 0;
-    const plotL = 16, plotT = 84, plotGap = 30;
+    const plotL = 16, plotT = 100, plotGap = 30;
     let plotR = 0, plotB = 0, colW = 1;
     const resize = () => {
       const dpr = devicePixelRatio || 1;
@@ -91,7 +95,7 @@
         cur = null;
       } else if (b.kind === 'reset') {
         prod[b.part] = { ids: [], value: 1 };
-      } else {
+      } else if (b.kind === 'factor') {
         prod[b.part].ids.push(b.id);
         prod[b.part].value = b.value;
       }
@@ -117,12 +121,12 @@
       ctx.textAlign = 'left';
       ctx.font = '600 14px "JetBrains Mono", monospace';
       ctx.fillStyle = col.a; ctx.fillText(lineText(1), 12, 22);
-      ctx.fillStyle = col.a2; ctx.fillText(lineText(2), 12, 44);
-      ctx.textAlign = 'right';
+      ctx.fillStyle = col.a2; ctx.fillText(lineText(2), 12, part === 2 ? 22 : 44);
       ctx.font = '12px "JetBrains Mono", monospace';
       ctx.fillStyle = col.muted;
-      ctx.fillText(`lines read ${fmt(lines)} / ${fmt(reads.length)}`, W - 12, 22);
-      ctx.fillText(sortMode, W - 12, 44);
+      ctx.fillText(`lines read ${fmt(lines)} / ${fmt(reads.length)}`, 12, 66);
+      ctx.textAlign = 'right';
+      ctx.fillText(sortMode, W - 12, 66);
 
       // baseline and bottom caption
       ctx.strokeStyle = col.line; ctx.lineWidth = 1;
@@ -132,9 +136,9 @@
       ctx.fillText(`${N} distinct IDs · bar height = times read`, plotL, H - 10);
 
       // columns: in order, sliding between orders when a sort lands
-      const f = !sortAnim || target >= beats.length ? 1 : ease((p - sortAnim.start) / SORT_BEATS);
+      const f = !sortAnim ? 1 : ease((p - sortAnim.start) / SORT_BEATS);
       const inP1 = prod[1]?.ids ?? [], inP2 = prod[2]?.ids ?? [];
-      const bw = Math.max(1, colW * 0.8);
+      const bw = colW < 3 ? colW : colW * 0.8; // gaps between hairline bars only make moiré
       const nextShown = new Map();
       order.forEach((id, i) => {
         const tx = plotL + (i + 0.5) * colW;
@@ -178,11 +182,8 @@
 
     return {
       stop: () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
-      toggle: () => {
-        if (p >= beats.length) { p = 0; playing = true; }
-        else playing = !playing;
-        return playing;
-      },
+      play: on => { playing = on; },
+      seek: f => { p = f * beats.length; },
     };
   },
 };

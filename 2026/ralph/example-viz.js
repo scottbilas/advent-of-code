@@ -7,7 +7,7 @@
 (window.AOC_VIZ ??= {})[0] = {
   watch: ['@left', '@right', '$sum', '$score'],
 
-  play(root, trace, { speed, onPos, onLine }) {
+  play(root, trace, { speed, onPos, onLine, part }) {
     let L = [], R = [];
     const steps = []; // { part, k, total, line }
     let k1 = 0, k2 = 0;
@@ -18,8 +18,9 @@
       else if (name === '$score') steps.push({ part: 2, k: k2++, total: Number(v), line });
     }
     const n = Math.min(L.length, R.length);
-    if (!n) { root.textContent = 'nothing to show'; return { stop() {}, toggle: () => false }; }
+    if (!n) { root.textContent = 'nothing to show'; return { stop() {}, play() {}, seek() {} }; }
 
+    const [from, to] = part === 1 ? [0, steps.filter(s => s.part === 1).length] : part === 2 ? [steps.filter(s => s.part === 1).length, steps.length] : [0, steps.length];
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     const canvas = document.createElement('canvas');
     root.append(canvas);
@@ -46,7 +47,7 @@
     const maxCount = Math.max(...count.values());
     const fmt = v => v.toLocaleString('en-US');
 
-    let p = 0, playing = true, last = performance.now(), raf = 0, lastLine = 0;
+    let p = from, playing = true, last = performance.now(), raf = 0, lastLine = 0;
 
     const draw = () => {
       const col = { text: css('--text'), muted: css('--muted'), line: css('--line'), a: css('--accent'), a2: css('--accent-2') };
@@ -70,7 +71,7 @@
       ctx.fillText(fmt(lo), xl() - 12, y(lo) + 4);
       ctx.fillText(fmt(hi), xl() - 12, y(hi) + 4);
 
-      const done = Math.min(Math.floor(p), steps.length);
+      const done = Math.min(Math.floor(p), to);
       const p1Done = steps.slice(0, done).filter(s => s.part === 1).length;
       const p2Done = done - p1Done;
 
@@ -114,7 +115,7 @@
           : `${fmt(L[k])} × ${count.get(L[k]) ?? 0}`, W - 12, 20);
       }
 
-      onPos(done, steps.length);
+      onPos(done - from, to - from);
       if (cur && cur.line !== lastLine && done < steps.length) { onLine(cur.line); lastLine = cur.line; }
     };
     const dot = (x, yy, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, yy, 3, 0, 7); ctx.fill(); };
@@ -122,7 +123,7 @@
     const frame = now => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (playing && p < steps.length) p = Math.min(steps.length, p + dt * speed());
+      if (playing && p < to) p = Math.min(to, p + dt * speed());
       draw();
       raf = requestAnimationFrame(frame);
     };
@@ -130,11 +131,8 @@
 
     return {
       stop: () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
-      toggle: () => {
-        if (p >= steps.length) { p = 0; playing = true; }
-        else playing = !playing;
-        return playing;
-      },
+      play: on => { playing = on; },
+      seek: f => { p = from + f * (to - from); },
     };
   },
 };

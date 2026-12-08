@@ -59,7 +59,13 @@ function renderPuzzle(md) {
 const rot47 = s => s.replace(/[!-~]/g, c => String.fromCharCode(33 + (c.charCodeAt(0) + 14) % 94));
 
 function init() {
+  $('#board').innerHTML = window.AOC_BOARD ?? '';
   const nav = $('#days');
+  const home = document.createElement('button');
+  home.className = 'day-link home';
+  home.innerHTML = '<span class="n">★</span><span class="t">Overview</span>';
+  home.onclick = () => { location.hash = ''; };
+  nav.append(home);
   for (const d of days) {
     const b = document.createElement('button');
     b.className = 'day-link';
@@ -69,27 +75,38 @@ function init() {
     b.onclick = () => { location.hash = `day${d.day}`; };
     nav.append(b);
   }
-  if (!days.length) $('#intro').textContent = 'No days yet.';
   addEventListener('hashchange', route);
   route();
 }
 
 function route() {
   const m = /^#day(\d+)$/.exec(location.hash);
-  const d = days.find(x => m && x.day === +m[1]) ?? days.at(-1);
+  const d = days.find(x => m && x.day === +m[1]);
   if (d) show(d);
+  else showOverview();
+}
+
+function showOverview() {
+  clearRun();
+  cur = null;
+  document.querySelectorAll('.day-link').forEach(b => b.classList.toggle('on', b.classList.contains('home')));
+  $('#day').hidden = true;
+  $('#overview').hidden = false;
+  document.title = 'AoC 2026 in Perl';
 }
 
 async function show(meta) {
-  player?.stop(); player = null;
+  clearRun();
   document.querySelectorAll('.day-link').forEach(b => b.classList.toggle('on', +b.dataset.day === meta.day));
-  $('#intro').hidden = true;
+  $('#overview').hidden = true;
   $('#day').hidden = false;
+  $('#main').scrollTop = 0;
   $('#day-title').textContent = `Day ${meta.day}: ${meta.title}`;
   document.title = `AoC 2026 · Day ${meta.day}`;
 
   $('#original').href = `https://adventofcode.com/${meta.year}/day/${meta.day}`;
-  $('#puzzle').open = false;
+  $('#solution').href = `https://github.com/scottbilas/advent-of-code/blob/dev/${meta.year}/aoc/day${meta.day}.solver.pl`;
+  $('#puzzle').open = true;
   $('#puzzle-text').innerHTML = renderPuzzle(meta.puzzle);
 
   const blocks = parseChecks(rot47(meta.checks));
@@ -112,15 +129,14 @@ async function show(meta) {
     chips.append(c);
   }
   markChips();
-  $('#results tbody').replaceChildren();
-  $('#output').textContent = '';
+  clearRun();
 
   $('#viz-panel').hidden = !meta.viz;
   if (meta.viz) {
     try { cur.viz = await loadViz(meta.day); }
     catch (e) { $('#viz-panel').hidden = true; console.error(e); }
   }
-  if (cur.meta === meta) runOne();
+  if (cur?.meta === meta) runOne();
 }
 
 function markChips() {
@@ -142,9 +158,7 @@ function renderCode() {
 
 $('#src').oninput = () => {
   renderCode();
-  $('#results tbody').replaceChildren();
-  $('#output').textContent = '';
-  if (edited()) { player?.stop(); player = null; $('#viz-panel').hidden = true; }
+  if (edited()) { clearRun(); $('#viz-panel').hidden = true; }
   else runOne();
 };
 $('#src').onkeydown = e => {
@@ -153,18 +167,48 @@ $('#src').onkeydown = e => {
 };
 $('#reset').onclick = () => { $('#src').value = original(); $('#src').oninput(); };
 
-// Run one block through the JS interpreter, recording taps for the viz.
-function execute(block, record) {
-  const trace = [];
-  const watch = record && cur.viz && !edited() ? new Set(cur.viz.watch) : null;
-  const taps = watch ? { write: (name, v, line) => { if (watch.has(name)) trace.push([name, v, line]); } } : {};
-  const t = performance.now();
-  try {
-    const out = Perl.run($('#src').value + '\n', { input: block.input, taps });
-    return { out, ms: performance.now() - t, trace };
-  } catch (e) {
-    return { err: e.message, ms: performance.now() - t, trace };
-  }
+// The interpreter runs in a worker so a slow solution doesn't freeze the page. A viz's
+// optional prepare(trace) runs there too, as its source text: it must be self-contained.
+function workerMain() {
+  onmessage = ({ data: { source, inputs, watch, prepare } }) => {
+    const condense = prepare && (0, eval)(`(${prepare})`);
+    postMessage(inputs.map(input => {
+      let trace = [];
+      const taps = watch ? { write: (name, v, line) => { if (watch.includes(name)) trace.push([name, v, line]); } } : {};
+      const t = performance.now();
+      let out, err;
+      try { out = Perl.run(source, { input, taps }); }
+      catch (e) { err = e.message; }
+      const ms = performance.now() - t;
+      if (condense && watch && !err) trace = condense(trace);
+      return { out, err, ms, trace };
+    }));
+  };
+}
+const workerUrl = URL.createObjectURL(new Blob([`${Perl.source}\n(${workerMain})();`], { type: 'text/javascript' }));
+let job = null;
+
+function cancel() {
+  job?.terminate(); job = null;
+  $('#busy').hidden = true;
+}
+
+// Resolves to one result per block. A newer run cancels this one, which then never resolves.
+function execute(blocks, record) {
+  cancel();
+  const viz = record && !edited() ? cur.viz : null;
+  const worker = job = new Worker(workerUrl);
+  $('#busy').hidden = false;
+  return new Promise(done => {
+    worker.onmessage = e => { cancel(); done(e.data); };
+    worker.onerror = e => { cancel(); done(blocks.map(() => ({ err: e.message, ms: 0 }))); };
+    worker.postMessage({
+      source: $('#src').value + '\n',
+      inputs: blocks.map(b => b.input),
+      watch: viz?.watch,
+      prepare: viz?.prepare?.toString(),
+    });
+  });
 }
 
 function row(block, res) {
@@ -186,9 +230,20 @@ function row(block, res) {
   return tr;
 }
 
-function runOne() {
+function clearRun() {
+  cancel();
+  player?.stop(); player = null;
+  $('#viz').replaceChildren();
+  $('#viz-pos').textContent = '';
+  $('#viz-seek').value = 0;
+  $('#results tbody').replaceChildren();
+  $('#output').textContent = '';
+}
+
+async function runOne() {
   const block = cur.blocks.find(b => b.name === picked);
-  const res = execute(block, true);
+  clearRun();
+  const [res] = await execute([block], true);
   $('#results tbody').replaceChildren(row(block, res));
   const out = $('#output');
   out.classList.toggle('err', !!res.err);
@@ -197,36 +252,79 @@ function runOne() {
   const showViz = !!cur.viz && !edited() && !res.err;
   $('#viz-panel').hidden = !showViz;
   if (showViz) startViz(res.trace, block);
-  else { player?.stop(); player = null; }
 }
 
 $('#run').onclick = () => runOne();
-$('#run-all').onclick = () => {
-  const rows = cur.blocks.map(b => row(b, execute(b, false)));
-  $('#results tbody').replaceChildren(...rows);
+$('#run-all').onclick = async () => {
+  clearRun();
+  const blocks = cur.blocks;
+  const results = await execute(blocks, false);
+  $('#results tbody').replaceChildren(...blocks.map((b, i) => row(b, results[i])));
   $('#output').classList.remove('err');
-  $('#output').textContent = `${rows.length} blocks run`;
+  $('#output').textContent = `${blocks.length} blocks run`;
 };
 
 // ---- viz ------------------------------------------------------------------
 const speed = () => Math.round(10 ** ($('#viz-speed').value / 100 * 3.3));   // steps/sec, 1..2000
 
+// A viz plays the whole run, or one part of it; "side" is both parts next to each other.
+let vizPart = 'all', vizRun = null;   // vizRun: what the part buttons restart
+
 function startViz(trace, block) {
+  vizRun = { trace, block };
   player?.stop();
   const el = $('#viz');
   el.replaceChildren();
-  player = cur.viz.play(el, trace, {
+  el.classList.toggle('side', vizPart === 'side');
+  const parts = vizPart === 'side' ? [1, 2] : [+vizPart || undefined];
+  const at = parts.map(() => 0);   // how far each view is, 0..1
+  const boxes = parts.map(() => el.appendChild(document.createElement('div')));
+  let playing = true;
+  const setPlaying = on => {
+    playing = on;
+    views.forEach(v => v.play(on));
+    $('#viz-play').classList.toggle('playing', on);
+    $('#viz-play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  };
+  const views = parts.map((part, k) => cur.viz.play(boxes[k], trace, {
     input: block.input,
     speed,
-    onPos: (i, n) => { $('#viz-pos').textContent = `${i} / ${n}`; },
+    part,
+    onPos: (i, n) => {
+      at[k] = n ? i / n : 1;
+      if (parts.length === 1) $('#viz-pos').textContent = `${i} / ${n}`;
+      else $('#viz-pos').textContent = `${Math.round(Math.min(...at) * 100)} / 100`;
+      $('#viz-seek').value = Math.min(...at) * 1000;
+    },
     onLine: line => {
+      if (k) return;
       document.querySelectorAll('.code .ln.hit').forEach(x => x.classList.remove('hit'));
       document.querySelectorAll('.code .ln')[line - 1]?.classList.add('hit');
     },
-  });
-  $('#viz-play').textContent = 'Pause';
-  $('#viz-play').onclick = () => { $('#viz-play').textContent = player.toggle() ? 'Pause' : 'Play'; };
+  }));
+  player = { stop: () => views.forEach(v => v.stop()) };
+  setPlaying(true);
+  $('#viz-play').onclick = () => {
+    if (Math.min(...at) >= 1) { views.forEach(v => v.seek(0)); setPlaying(true); }
+    else setPlaying(!playing);
+  };
+  const jump = by => {
+    const to = Math.max(0, Math.min(1, Math.min(...at) + by));
+    views.forEach(v => v.seek(to));
+  };
+  $('#viz-back').onclick = () => jump(-0.05);
+  $('#viz-fwd').onclick = () => jump(0.05);
+  $('#viz-seek').oninput = e => {
+    setPlaying(false);
+    views.forEach(v => v.seek(e.target.value / 1000));
+  };
 }
+
+document.querySelectorAll('.parts button').forEach(b => b.onclick = () => {
+  vizPart = b.dataset.part;
+  document.querySelectorAll('.parts button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (vizRun && player) startViz(vizRun.trace, vizRun.block);
+});
 
 init();
 })();
