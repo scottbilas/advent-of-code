@@ -1,6 +1,6 @@
 [
   {"day": 1, "lang": "pl", "ms": 96, "parts": ["correct", "correct"]},
-  {"day": 2, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 2, "lang": "pl", "ms": null, "parts": ["fail", "fail"], "note": "JS runtime crashed: expected \";\" but found \"{\" at line 12"},
   {"day": 3, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 4, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 5, "lang": null, "ms": null, "parts": ["missing", "missing"]},
