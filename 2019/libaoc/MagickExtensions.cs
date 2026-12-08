@@ -12,7 +12,7 @@ namespace Aoc2019
         {
             var (cx, cy) = @this.GetDimensions();
 
-            using var image = new MagickImage(MagickColors.Black, cx, cy);
+            using var image = new MagickImage(MagickColors.Black, (uint)cx, (uint)cy);
             image.Density = new Density(100, DensityUnit.PixelsPerInch);
 
             using (var outPixels = image.GetPixels())
@@ -24,14 +24,14 @@ namespace Aoc2019
                     bytes[0] = color.R;
                     bytes[1] = color.G;
                     bytes[2] = color.B;
-                    outPixels[x, y].Set(bytes);
+                    outPixels.SetPixel(x, y, bytes);
                 }
             }
 
             image.Scale(new Percentage(scaleFactor * 100));
 
             image.BorderColor = image.BackgroundColor;
-            image.Border(border);
+            image.Border((uint)border);
 
             var stream = new MemoryStream();
             image.Write(stream, MagickFormat.Png);

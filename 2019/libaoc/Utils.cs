@@ -24,7 +24,7 @@ namespace Aoc2019
             try
             {
                 // to detect small text, tesseract needs black on white with a border and scaled up 400%
-                using (var image = new MagickImage(MagickColors.White, size.X, size.Y))
+                using (var image = new MagickImage(MagickColors.White, (uint)size.X, (uint)size.Y))
                 {
                     image.Density = new Density(100, DensityUnit.PixelsPerInch);
 
@@ -33,7 +33,7 @@ namespace Aoc2019
                         for (var y = 0; y < image.Height; ++y)
                             for (var x = 0; x < image.Width; ++x)
                                 if (isSet(new Int2(x, y)))
-                                    outPixels[x, y].Set(k_On);
+                                    outPixels.SetPixel(x, y, k_On);
                     }
 
                     image.Scale(new Percentage(400));
