@@ -4,7 +4,7 @@
 # ///
 """The cloud gate. Exits 0 only when everything is green.
 
-For every promoted day (tests/dayN.checks): native perl stdout == JS runtime
+For every promoted day (tests/dayN.checks.txt): native perl stdout == JS runtime
 stdout, both match the answers, nothing crashes and no answer is blank. Also
 runtime/t/*.pl (input t/NAME.in) must run cleanly with native == js, and
 web/data.js must be fresh.
@@ -18,7 +18,7 @@ Options:
           check while working on a day. Run it without options for the full
           regression.
   --all   Also the Solver's own tests, aoc/dayN.solver.t, in native perl only
-          and untimed. The repo-wide run uses this; the orchestrator and the
+          and untimed. The repo-wide run uses this; the Host and the
           loops care only about the solutions, so they leave it off.
 """
 
@@ -31,7 +31,7 @@ import bake_site
 
 
 def check_day(day: int, solver_tests: bool) -> int:
-    path = aoclib.ROOT / "tests" / f"day{day}.checks"
+    path = aoclib.committed_checks(day)
     if not path.is_file():
         sys.exit(f"day {day} isn't promoted (no {path})")
     script = aoclib.solver(day)

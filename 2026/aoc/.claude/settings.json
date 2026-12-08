@@ -8,8 +8,8 @@
     "allow": [
       "Bash(perl day*)",
       "PowerShell(perl day*)",
-      "Bash(uv run ../tools/blind_check.py *)",
-      "PowerShell(uv run ../tools/blind_check.py *)"
+      "Bash(uv run blind_check.py *)",
+      "PowerShell(uv run blind_check.py *)"
     ],
     "deny": [
       "Read(//**/tests/**)",
@@ -20,12 +20,13 @@
       "Edit(//**/web/**)",
       "Read(//**/runtime/**)",
       "Edit(//**/runtime/**)",
-      "Read(~/.aoc-private/**)",
-      "Edit(~/.aoc-private/**)",
+      "Edit(**/blind_check.py)",
+      "Read(//**/private/**)",
+      "Edit(//**/private/**)",
       "Read(~/.adventofcode.session)",
       "Read(**/*.input.txt)",
-      "Read(**/*.results.md)",
-      "Edit(**/*.results.md)",
+      "Read(**/*.puzzle.md)",
+      "Edit(**/*.puzzle.md)",
       "WebFetch",
       "WebSearch",
       "Bash(curl *)",

@@ -4,7 +4,7 @@
 # ///
 """Run a day's solution against its checks. My command, while solving.
 
-Uses ~/.aoc-private/YEAR/dayN.checks while in progress, tests/dayN.checks once
+Uses private/dayN.checks while in progress, tests/dayN.checks.txt once
 promoted (from then on, edits to the private copy are ignored).
 
 Usage:

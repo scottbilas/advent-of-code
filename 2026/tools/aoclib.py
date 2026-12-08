@@ -19,26 +19,51 @@ for _stream in (sys.stdout, sys.stderr):
 
 # Perl on Windows defaults to a CRLF-translating I/O layer; this makes it print LF like everywhere else.
 PERL_ENV = {**os.environ, "PERLIO": "perlio"}
-PRIVATE = Path.home() / ".aoc-private" / str(YEAR)
+PRIVATE = ROOT / "private"                              # gitignored, and the Solver may not read it
+
+
+def rot47(text: str) -> str:
+    """Committed inputs and samples are only obfuscated, so the site never carries them as readable text. Its own
+    inverse, and it compresses like the original. web/app.js has the same."""
+    return text.translate({c: 33 + (c - 33 + 47) % 94 for c in range(33, 127)})
+
+
+def committed_checks(day: int) -> Path:
+    return ROOT / "tests" / f"day{day}.checks.txt"
+
+
+def committed_input(day: int) -> Path:
+    return ROOT / "aoc" / f"day{day}.input.txt"
+
+
+def private_input(day: int) -> Path:
+    return PRIVATE / f"day{day}.input.txt"
 
 
 def checks_path(day: int) -> Path | None:
     """Promoted checks win: once a day is frozen, tests/ is the truth, whatever
     happens to the private copy."""
-    for p in (ROOT / "tests" / f"day{day}.checks", PRIVATE / f"day{day}.checks"):
+    for p in (committed_checks(day), PRIVATE / f"day{day}.checks"):
         if p.is_file():
             return p
     return None
 
 
 def promoted_days() -> list[int]:
-    return sorted(int(m[1]) for p in (ROOT / "tests").glob("day*.checks") if (m := re.fullmatch(r"day(\d+)\.checks", p.name)))
+    return sorted(int(m[1]) for p in (ROOT / "tests").glob("day*.checks.txt")
+                  if (m := re.fullmatch(r"day(\d+)\.checks\.txt", p.name)))
+
+
+def input_text(day: int) -> str:
+    if committed_checks(day).is_file():
+        return rot47(committed_input(day).read_text(encoding="utf-8"))
+    return private_input(day).read_text(encoding="utf-8")
 
 
 @dataclass
 class Block:
     name: str
-    input: str | None = None        # None: the real input
+    input: str = ""
     file: Path | None = None
     answers: dict = field(default_factory=dict)   # {1: "...", 2: "..."}
 
@@ -46,10 +71,13 @@ class Block:
 def parse_checks(path: Path, day: int) -> list[Block]:
     """'== name' starts a block whose lines are input, verbatim (AoC grids are
     full of '#'); '-- p1 answer' records an answer. The block named 'input'
-    uses aoc/dayN.input.txt."""
+    uses the real input."""
+    text = path.read_text(encoding="utf-8")
+    if path == committed_checks(day):
+        text = rot47(text)
     blocks: list[Block] = []
     lines: list[list[str]] = []
-    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate(text.splitlines(), 1):
         if m := re.match(r"==\s*(\S+)", line):
             blocks.append(Block(m[1]))
             lines.append([])
@@ -62,10 +90,7 @@ def parse_checks(path: Path, day: int) -> list[Block]:
     for b, ls in zip(blocks, lines):
         while ls and not ls[-1].strip():   # trailing blank lines separate blocks
             ls.pop()
-        if b.name == "input":
-            b.file = ROOT / "aoc" / f"day{day}.input.txt"
-        else:
-            b.input = "".join(l + "\n" for l in ls)
+        b.input = input_text(day) if b.name == "input" else "".join(l + "\n" for l in ls)
     return blocks
 
 
@@ -81,7 +106,7 @@ def input_file(b: Block) -> Path:
 
 def cleanup(blocks: list[Block]) -> None:
     for b in blocks:
-        if b.input is not None and b.file:
+        if b.file:
             b.file.unlink(missing_ok=True)
 
 

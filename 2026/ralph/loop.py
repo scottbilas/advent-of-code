@@ -69,7 +69,7 @@ def main() -> int:
     tools = ["test.py", "bake_site.py", "webcheck.py"]
     commands = [f"uv run tools/{t}*" for t in tools] + ["perl *", "node *", "git status*", "git diff*", "git log*", "git checkout -- *"]
     allowed = ["Read", "Edit", "Write", "Glob", "Grep"] + [f"{shell}({c})" for shell in ("Bash", "PowerShell") for c in commands]
-    denied = ["WebFetch", "WebSearch"] + [f"{t}({p})" for t in ("Read", "Edit") for p in ("~/.aoc-private/**", "~/.adventofcode.session")]
+    denied = ["WebFetch", "WebSearch"] + [f"{t}({p})" for t in ("Read", "Edit") for p in ("//**/private/**", "~/.adventofcode.session")]
 
     model = os.environ.get("RALPH_MODEL", "haiku")
     effort = os.environ.get("RALPH_EFFORT", "medium")

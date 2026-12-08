@@ -2,8 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["docopt-ng==0.9.0", "markdownify==1.1.0"]
 # ///
-"""Download a day: the input into the repo, the puzzle text (and a checks
-template, the first time) into the private folder, where the Solver can't see them.
+"""Download a day into private/, where the Solver can't see it and git ignores
+it: the input, the puzzle text, and (the first time) a checks template.
 
 Does what aoc-cli's `download -m` does: fetch the page with the session cookie,
 keep what's inside <main>, convert that HTML to markdown. Unlike aoc-cli, it
@@ -96,16 +96,15 @@ def main() -> int:
     if not 1 <= day <= 25:
         sys.exit("which day? (no puzzle today)")
 
-    inp = aoclib.ROOT / "aoc" / f"day{day}.input.txt"
+    aoclib.PRIVATE.mkdir(parents=True, exist_ok=True)
+    inp = aoclib.private_input(day)
     if inp.is_file():
         print(f"have  {inp}")
     else:
-        inp.parent.mkdir(parents=True, exist_ok=True)
         inp.write_text(fetch(f"{day}/input"), encoding="utf-8", newline="\n")
         print(f"wrote {inp}")
 
     md = puzzle_markdown(fetch(str(day)))
-    aoclib.PRIVATE.mkdir(parents=True, exist_ok=True)
     puzzle = aoclib.PRIVATE / f"day{day}.md"
     puzzle.write_text(md, encoding="utf-8", newline="\n")
     print(f"wrote {puzzle}")

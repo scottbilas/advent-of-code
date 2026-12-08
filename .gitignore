@@ -13,5 +13,8 @@ __pycache__
 # Only 2026: older years commit their samples under the same name.
 /2026/aoc/*.sample.txt
 
-# /aoc creates day worktrees here itself, so don't rely on the app's local exclude.
+# The Orchestrator creates worktrees here itself, so don't rely on the app's local exclude.
 /.claude/worktrees/
+
+# Plaintext puzzles, inputs and checks. Promotion writes encoded or rewritten versions into aoc/ and tests/.
+/2026/private/

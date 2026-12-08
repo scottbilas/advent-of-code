@@ -3,7 +3,8 @@
 # dependencies = ["docopt-ng==0.9.0"]
 # ///
 """Bake every promoted day (solution, input, checks, puzzle text) into
-web/data.js, so the site opens straight from file://.
+web/data.js, so the site opens straight from file://. Inputs and checks go in
+still encoded; the page decodes them.
 
 Usage:
   bake_site.py [--check]
@@ -36,17 +37,18 @@ def build() -> str:
     days = []
     for day in aoclib.promoted_days():
         aoc = aoclib.ROOT / "aoc"
-        puzzle = read(aoc / f"day{day}.results.md")
-        m = re.search(r"---\s*Day \d+:\s*(.*?)\s*---", puzzle or "")
+        puzzle = read(aoc / f"day{day}.puzzle.md") or sys.exit(f"no puzzle text for day {day}")
+        m = re.search(r"^# Day \d+:\s*(.*?)\s*$", puzzle, re.M)
         source = read(aoc / f"day{day}.solver.pl") or sys.exit(f"no solver for day {day}")
         inp = read(aoc / f"day{day}.input.txt") or sys.exit(f"no input for day {day}")
         days.append({
-            "checks": read(aoclib.ROOT / "tests" / f"day{day}.checks"),
+            "checks": read(aoclib.committed_checks(day)),
             "day": day,
             "input": inp,
             "puzzle": puzzle,
             "source": source,
             "title": m[1] if m else f"Day {day}",
+            "year": aoclib.YEAR,
             "viz": (aoclib.ROOT / "web" / "viz" / f"day{day}.js").is_file(),
         })
     body = json.dumps(days, indent=3, ensure_ascii=False)
