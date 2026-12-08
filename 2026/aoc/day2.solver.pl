@@ -2,31 +2,21 @@ use feature ':5.36';
 
 @cycle = split //, 'roygbv';
 
-$_ = <>;
-s/\s+$//;
-$program = $_;
+chomp(@lines = <>);
+$program = $lines[0];
 
 # part 1: walk the cycle, one step per char
-$pos = 0;
-$steps = 0;
 for (split //, $program) {
     do { $steps++; $pos = ($pos + 1) % @cycle } until $cycle[$pos] eq $_;
 }
-say "1: ", $steps + 0;
+say "1: ", $steps;
 
 # part 2: count each color, then hop to the farthest color still left
-%count = ();
 $count{$_}++ for split //, $program;
-$at = 0;
-$dist = 0;
-for (;;) {
-    $dist += 6 * (delete $count{$cycle[$at]} // 0);
-    last unless %count;
-    $back = 1;
+while (%count) {
+    $back = 0;
     $back++ until exists $count{$cycle[($at - $back) % @cycle]};
-    $next = ($at - $back) % @cycle;
-    $dist += ($next - $at) % @cycle;
-    $count{$cycle[$next]}--;
-    $at = $next;
+    ($at, $dist) = (($at - $back) % @cycle, $dist - $back);
+    $dist += @cycle * delete $count{$cycle[$at]};
 }
-say "2: ", $dist + 0;
+say "2: ", $dist;
