@@ -10,12 +10,13 @@ window.AOC_VIZ = window.AOC_VIZ ?? {};
 // ---- theme --------------------------------------------------------------
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-const applyTheme = t => t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme');
-applyTheme(store.get('theme'));
-$('#theme').onclick = () => {
-  const t = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark';
-  applyTheme(t); store.set('theme', t);
+const themeButtons = document.querySelectorAll('.themes button');
+const applyTheme = t => {
+  t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme');
+  themeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
 };
+applyTheme(store.get('theme') || '');
+themeButtons.forEach(b => b.onclick = () => { applyTheme(b.dataset.t); store.set('theme', b.dataset.t); });
 
 // ---- state --------------------------------------------------------------
 let cur = null;      // { meta, blocks, viz }
@@ -37,42 +38,25 @@ function loadViz(day) {
   });
 }
 
-// Puzzle text, as saved by aoc-cli. Its markdown is simple (setext headings,
-// fenced code, "* " lists, `code`, *em*, links), so a tiny renderer does and the
-// site keeps working offline. Drops the trailing "you're done" boilerplate.
+// Puzzle text is our own rewrite in a fixed shape ("# title", "## section",
+// "- " bullets, `code`), so a tiny renderer does and the site keeps working offline.
 function renderPuzzle(md) {
-  md = md.replace(/\n(?:At this point, you should|Both parts of this puzzle are complete)[\s\S]*$/, '\n');
-  const inline = s => {
-    const codes = []; // set code spans aside so *em* can't reach into them
-    return escHtml(s)
-    .replace(/\\([-*_`\\[\]])/g, (_, c) => `&#${c.charCodeAt(0)};`)
-    .replace(/`([^`]+)`/g, (_, c) => `\0${codes.push(c) - 1}\0`)
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
-      `<a href="${u.startsWith('/') ? 'https://adventofcode.com' + u : u}" target="_blank" rel="noopener">${t}</a>`)
-    .replace(/\0(\d+)\0/g, (_, i) => `<code>${codes[i].replace(/\*(\S[^*\s]*)\*/g, '<em>$1</em>')}</code>`);
-  };
-  const out = [], lines = md.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    if (/^```/.test(l)) {
-      const code = [];
-      while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]);
-      out.push(`<pre><code>${escHtml(code.join('\n'))}</code></pre>`);
-    } else if (/^\\?--- .* ---$/.test(l)) {
-      out.push(`<h2>${inline(l.replace(/\\?---/g, '').trim())}</h2>`);
-      if (/^-{3,}\s*$/.test(lines[i + 1] ?? '')) i++;
-    } else if (/^\* /.test(l)) {
-      const items = [];
-      for (; i < lines.length && /^\* /.test(lines[i]); i++) items.push(`<li>${inline(lines[i].slice(2))}</li>`);
-      i--;
-      out.push(`<ul>${items.join('')}</ul>`);
-    } else if (l.trim()) {
-      out.push(`<p>${inline(l)}</p>`);
-    }
+  const inline = s => escHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out = [];
+  let items = [];
+  const flush = () => { if (items.length) out.push(`<ul>${items.join('')}</ul>`); items = []; };
+  for (const l of md.split('\n')) {
+    if (l.startsWith('- ')) { items.push(`<li>${inline(l.slice(2))}</li>`); continue; }
+    flush();
+    if (l.startsWith('## ')) out.push(`<h2>${inline(l.slice(3))}</h2>`);
+    else if (l.trim() && !l.startsWith('# ')) out.push(`<p>${inline(l)}</p>`);
   }
+  flush();
   return out.join('\n');
 }
+
+// tools/aoclib.py has the same.
+const rot47 = s => s.replace(/[!-~]/g, c => String.fromCharCode(33 + (c.charCodeAt(0) + 14) % 94));
 
 function init() {
   const nav = $('#days');
@@ -104,20 +88,19 @@ async function show(meta) {
   $('#day-title').textContent = `Day ${meta.day}: ${meta.title}`;
   document.title = `AoC 2026 · Day ${meta.day}`;
 
-  $('#puzzle').hidden = !meta.puzzle;
+  $('#original').href = `https://adventofcode.com/${meta.year}/day/${meta.day}`;
   $('#puzzle').open = false;
-  $('#puzzle-text').innerHTML = meta.puzzle ? renderPuzzle(meta.puzzle) : '';
+  $('#puzzle-text').innerHTML = renderPuzzle(meta.puzzle);
 
-  const blocks = parseChecks(meta.checks ?? '');
+  const blocks = parseChecks(rot47(meta.checks));
   if (!blocks.some(b => b.name === 'input')) blocks.push({ name: 'input' });
-  for (const b of blocks) if (b.name === 'input') b.input = meta.input;
+  for (const b of blocks) if (b.name === 'input') b.input = rot47(meta.input);
   cur = { meta, blocks, viz: null };
   picked = 'input';
 
-  const src = meta.source;
   $('#code-name').textContent = `aoc/day${meta.day}.solver.pl`;
-  $('#code-stats').textContent = `${src.trimEnd().split('\n').length} lines · ${src.length} bytes`;
-  $('#code').innerHTML = highlightPerl(src.replace(/\n$/, '')).split('\n').map(l => `<span class="ln">${l || ' '}</span>`).join('');
+  $('#src').value = original();
+  renderCode();
 
   const chips = $('#blocks');
   chips.replaceChildren();
@@ -144,14 +127,40 @@ function markChips() {
   document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-checked', c.textContent === picked));
 }
 
+// ---- editor ---------------------------------------------------------------
+// Edits live only in the page. The viz follows the committed solution's variable
+// names, so it's hidden while the code differs.
+const original = () => cur.meta.source.replace(/\n$/, '');
+const edited = () => $('#src').value !== original();
+
+function renderCode() {
+  const src = $('#src').value;
+  $('#code-stats').textContent = `${src.trimEnd().split('\n').length} lines · ${src.length + 1} bytes`;
+  $('#code').innerHTML = highlightPerl(src).split('\n').map(l => `<span class="ln">${l || ' '}</span>`).join('');
+  $('#reset').hidden = !edited();
+}
+
+$('#src').oninput = () => {
+  renderCode();
+  $('#results tbody').replaceChildren();
+  $('#output').textContent = '';
+  if (edited()) { player?.stop(); player = null; $('#viz-panel').hidden = true; }
+  else runOne();
+};
+$('#src').onkeydown = e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runOne(); }
+  else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+};
+$('#reset').onclick = () => { $('#src').value = original(); $('#src').oninput(); };
+
 // Run one block through the JS interpreter, recording taps for the viz.
 function execute(block, record) {
   const trace = [];
-  const watch = record && cur.viz ? new Set(cur.viz.watch) : null;
+  const watch = record && cur.viz && !edited() ? new Set(cur.viz.watch) : null;
   const taps = watch ? { write: (name, v, line) => { if (watch.has(name)) trace.push([name, v, line]); } } : {};
   const t = performance.now();
   try {
-    const out = Perl.run(cur.meta.source, { input: block.input, taps });
+    const out = Perl.run($('#src').value + '\n', { input: block.input, taps });
     return { out, ms: performance.now() - t, trace };
   } catch (e) {
     return { err: e.message, ms: performance.now() - t, trace };
@@ -184,8 +193,11 @@ function runOne() {
   const out = $('#output');
   out.classList.toggle('err', !!res.err);
   out.textContent = res.err ? `runtime error: ${res.err}` : res.out;
-  $('#rt-note').textContent = 'js runtime';
-  if (cur.viz && !res.err) startViz(res.trace, block);
+  $('#rt-note').textContent = edited() ? 'js runtime · edited' : 'js runtime';
+  const showViz = !!cur.viz && !edited() && !res.err;
+  $('#viz-panel').hidden = !showViz;
+  if (showViz) startViz(res.trace, block);
+  else { player?.stop(); player = null; }
 }
 
 $('#run').onclick = () => runOne();

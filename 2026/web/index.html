@@ -17,7 +17,11 @@
       <p class="sub">Solved by a human, written in Perl by AI, run here by a Perl interpreter that grows a little every day</p>
     </div>
   </div>
-  <button id="theme" class="ghost" title="Toggle theme">◐</button>
+  <div class="themes" role="group" aria-label="Theme">
+    <button class="ghost" data-t="" title="Match system">◐</button>
+    <button class="ghost" data-t="light" title="Day">☀︎</button>
+    <button class="ghost" data-t="dark" title="Night">☾</button>
+  </div>
 </header>
 
 <div class="layout">
@@ -31,6 +35,7 @@
     <section id="day" hidden>
       <div class="day-head">
         <h2 id="day-title"></h2>
+        <a id="original" target="_blank" rel="noopener">Original by Eric Wastl ↗</a>
       </div>
 
       <details class="panel puzzle" id="puzzle">
@@ -42,9 +47,14 @@
         <article class="panel code-panel">
           <div class="panel-head">
             <span id="code-name" class="mono"></span>
-            <span id="code-stats" class="muted mono"></span>
+            <span class="code-tools"><span id="code-stats" class="muted mono"></span><button id="reset" class="ghost" hidden>Reset</button></span>
           </div>
-          <pre id="code" class="code"></pre>
+          <div class="editor">
+            <div class="editor-inner">
+              <pre id="code" class="code" aria-hidden="true"></pre>
+              <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Perl source, editable; Ctrl+Enter runs"></textarea>
+            </div>
+          </div>
         </article>
 
         <article class="panel run-panel">

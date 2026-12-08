@@ -67,6 +67,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   padding: 18px 24px; border-bottom: 1px solid var(--line); background: var(--bg-2);
 }
 .brand { display: flex; gap: 14px; align-items: center; }
+.themes { display: flex; gap: 4px; }
+.themes button { padding: 5px 10px; }
+.themes button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .star { font-size: 30px; color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); }
 h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
@@ -89,11 +92,8 @@ main { padding: 22px 24px 40px; min-width: 0; }
 .puzzle[open] summary { border-bottom: 1px solid var(--line); }
 .puzzle-text { padding: 4px 18px 10px; max-width: 78ch; font-size: 14.5px; }
 .puzzle-text h2 { font-size: 17px; color: var(--accent); }
-.puzzle-text em { color: var(--text); font-style: normal; font-weight: 700; text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent); }
 .puzzle-text code { background: var(--bg-2); padding: 1px 4px; border-radius: 4px; font-size: 13px; }
-.puzzle-text pre { background: var(--bg-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
-.puzzle-text pre code { background: none; padding: 0; }
-.puzzle-text a { color: var(--accent-2); }
+#original { color: var(--accent-2); font-size: 13px; }
 
 .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
@@ -101,7 +101,19 @@ main { padding: 22px 24px 40px; min-width: 0; }
   display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600;
 }
-.code { margin: 0; padding: 12px 0; overflow-x: auto; font-size: 13px; line-height: 1.6; counter-reset: ln; }
+.code-tools { display: flex; align-items: center; gap: 10px; }
+.code-tools button { padding: 1px 8px; }
+.editor { overflow-x: auto; }
+.editor-inner { position: relative; width: max-content; min-width: 100%; }
+.code { margin: 0; padding: 12px 0; font-size: 13px; line-height: 1.6; counter-reset: ln; }
+/* The textarea sits exactly over the highlighted copy: same font and metrics, its own text invisible. */
+#src {
+  position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden;
+  margin: 0; border: 0; padding: 12px 14px 12px 4em; white-space: pre;
+  font: 13px/1.6 "JetBrains Mono", ui-monospace, monospace; font-variant-ligatures: none;
+  background: transparent; color: transparent; caret-color: var(--text);
+}
+#src::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .code .ln { display: block; padding: 0 14px 0 0; }
 .code .ln::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3em; padding-right: 1em; text-align: right; color: var(--t-com); opacity: .6; user-select: none; }
 .code .ln.hit { background: color-mix(in srgb, var(--accent) 14%, transparent); }

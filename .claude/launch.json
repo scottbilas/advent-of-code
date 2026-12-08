@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "aoc2026-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8026", "--bind", "127.0.0.1", "--directory", "2026"],
+      "port": 8026
+    }
+  ]
+}

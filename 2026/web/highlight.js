@@ -19,7 +19,8 @@ function highlightPerl(src) {
       const m = re.exec(src);
       if (m && m.index === i && m[0]) {
         out += escHtml(plain); plain = '';
-        out += `<span class="t-${cls}">${escHtml(m[0])}</span>`;
+        // A string can span lines, and the page wraps each line in its own element.
+        out += m[0].split('\n').map(s => `<span class="t-${cls}">${escHtml(s)}</span>`).join('\n');
         i += m[0].length;
         continue outer;
       }
