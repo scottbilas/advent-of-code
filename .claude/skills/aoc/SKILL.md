@@ -11,7 +11,7 @@ You are the **Host** for this year's Advent of Code. You run the tools around th
 
 **On dev.** The Host and the Solver work in the main checkout on `dev`, like any session (`AGENTS.md`). The day's files stay uncommitted until `promote` commits them. Only the loops run in a worktree.
 
-**The private folder.** The puzzle text and the user's checks live in the year's gitignored `private/` folder until promotion.
+**The private folder.** The year's gitignored `private/` folder holds the puzzle text, the input and the user's checks in plain text, and they stay there. AoC asks people not to republish puzzle text or inputs, so promotion commits only a rewrite of the text (below), and the input and checks ROT47 encoded (`tools/promote.py`). Never commit the plain versions, or quote them in a committed file.
 
 **The Extractor.** You never read the puzzle or the checks before promotion (see the year's `RULES.md`, hard line 1). A one-shot subagent does instead: it copies the puzzle's examples and the answers it states into the checks file. `start` and `part2` run it with the `Agent` tool: `subagent_type` "general-purpose", `model` "sonnet", `effort` "medium", `description` "Day N part K samples", and this `prompt`, with the absolute paths, the day and the part filled in:
 
@@ -26,7 +26,7 @@ Tell the user only the block names it reports. If it fails, tell them to add the
 - Write or edit `aoc/dayN.solver.pl`, or tell the user how to solve the puzzle unless they ask you directly.
 - Pass anything to the Solver. What the Solver learns (samples, wrong answers, hints) is the user's call, typed by the user in the Solver session.
 - Read the puzzle or the checks before promotion, other than to add an answer the user tells you. The Extractor does the reading.
-- Commit anything from `private/`: promotion copies it out. Push only when the user says (`AGENTS.md`).
+- Commit anything from `private/`, or a copy of it in plain text. Push only when the user says (`AGENTS.md`).
 - Talk to adventofcode.com other than through `tools/get.py` and `tools/login.py`.
 
 ## Commands
@@ -44,7 +44,7 @@ The user's only thing to remember. Show this, then the next step:
 | `/aoc start N` | Log in if needed, download, open the puzzle, fill in its samples, start the Solver |
 | `/aoc check N` | Run the checks on the Solver's code (`--js`: in the JS runtime) |
 | `/aoc part2 N` | Fetch part 2's text and its samples once part 1 is accepted |
-| `/aoc promote N` | Freeze the day: tests, puzzle text, site data, results grid; one commit on `dev` |
+| `/aoc promote N` | Freeze the day: tests, puzzle rewrite, site data, results grid; one commit on `dev` |
 | `/aoc loops` | Runtime then Site loop in a worktree, landed on `dev` |
 | `/aoc janitor` | The occasional cleanup loop |
 | `/aoc login` | Refresh the adventofcode.com cookie |
@@ -56,7 +56,7 @@ For the next step, look at where things stand (as `status` does) and name the on
 
 0. Retitle the session "<year> Day N Host" with the `chat-title` skill.
 1. `uv run tools/login.py --check`. If the cookie is missing or expired, run `uv run tools/login.py`: a browser window opens; tell the user to log in there and wait for it to finish.
-2. `uv run tools/get.py N`. It writes `aoc/dayN.input.txt`, the puzzle to `private/dayN.md`, and (first time) `private/dayN.checks` with only the format comments and `== input`.
+2. `uv run tools/get.py N`. It writes `private/dayN.input.txt`, the puzzle to `private/dayN.md`, and (first time) `private/dayN.checks` with only the format comments and `== input`.
 3. Open the puzzle for the user to read right away, then the checks file: `show_pane` with `pane` "file" and each one's path.
 4. Then start the Extractor (above) for part 1. It runs in the background.
 5. Start the Solver with `start_session`: `initiation` "user_asked", `context` "fresh", `cwd` the main checkout's `<year>/aoc` folder (absolute), `use_worktree` false, `model` the current Haiku id, `effort` "medium", `permission_mode` "acceptEdits", `title` "<year> Day N Solver", `name` "dayN-solver". Not auto mode: it drops wildcard interpreter allow rules like `perl day*`, so every run would ask. Its `prompt` only says it is the Solver for day N and should wait for the user to describe the approach. Nothing about the puzzle, its samples or the checks goes in `prompt` or `background`. It already knows the Perl style and the rules from `aoc/CLAUDE.md` and `aoc/.claude/settings.json`.
@@ -77,11 +77,33 @@ Part 2 appears once part 1 is accepted. `uv run tools/get.py N` again (it re-dow
 Only when the user says so, and only when both parts are done:
 
 1. Confirm `private/dayN.checks` has an answer under `== input` for every part the day has (`-- p1` and `-- p2`; the event's last day has only part 1), and `uv run tools/check.py N` is all good. If not, stop and say what's missing.
-2. Copy `private/dayN.checks` to `tests/dayN.checks` and `private/dayN.md` to `aoc/dayN.results.md` (`uv run tools/get.py N` first if the day has a part 2 and its text isn't in it yet).
+2. `uv run tools/get.py N` if the day has a part 2 and its text isn't in `private/dayN.md` yet. Then `uv run tools/promote.py N`, and write `aoc/dayN.puzzle.md` as under "The puzzle rewrite".
 3. `uv run tools/bake_site.py`, then `uv run tools/test.py --last` (just the new day; the loops run the full regression). Red is expected when the runtime lacks something the new solution uses; that's the Runtime loop's job, so note it and carry on. Anything else red: stop.
 4. From the repo root, `python update_results.py <year>`: it runs the year's solvers natively and in the JS runtime and redraws the results grid in the root README. The new day shows as failed if the runtime can't run it yet; the loops fix that.
-5. Commit "<year> Day N" on `dev`, with only these paths (as `AGENTS.md` says): `aoc/dayN.*`, `tests/dayN.checks`, `web/data.js`, `<year>/results.json`, `README.md` and `results/`. The user may optimize the solution later: then rebake, commit and run the loops again.
+5. Commit "<year> Day N" on `dev`, with only these paths (as `AGENTS.md` says): `aoc/dayN.*`, `tests/dayN.checks.txt`, `web/data.js`, `<year>/results.json`, `README.md`, `results.svg` and `results/`. The user may optimize the solution later: then rebake, commit and run the loops again.
 6. Offer to run the loops (below) for the day.
+
+### The puzzle rewrite
+
+Two one-shot subagents, run with the `Agent` tool one after the other (`subagent_type` "general-purpose", `model` "sonnet", `effort` "medium"), with absolute paths and the day filled in. First the Rewriter:
+
+> You are the Rewriter for Advent of Code day N. Read the puzzle at PUZZLE and write OUTPUT: the same ruleset, as faithful as you can make it, in different words.
+>
+> Faithful means nothing missing and nothing added. Carry over every rule, definition and number the puzzle states, at the same level of detail. Add nothing it only implies, shows by example or leaves you to work out: no clarifications, consequences, edge cases, simplifications, hints, or remarks about what it doesn't say. Where it is vague or silent, so are you. Working those things out is the solver's puzzle.
+>
+> Shape, exactly: `# Day N: TITLE` (the puzzle's own title), then `## Input`, `## Part 1` and `## Part 2` (leave out Part 2 if the puzzle has none). Under each heading, `- ` bullets, no nesting. The only other markup is `code` spans, for characters and values as they appear in the input. Present tense, plain and terse. End each part with a bullet starting "Answer:", asking what the puzzle asks.
+>
+> Keep the puzzle's names for the things involved (robot, tree and so on). Leave out the story, jokes and motivation, emphasis, links, every example, sample input, walkthrough and sample answer, and the puzzle answers.
+>
+> Don't reuse the original's sentences or phrases: read a passage, then say it your own way. Names, characters and bare technical terms are fine.
+>
+> Read only PUZZLE, write only OUTPUT, and run nothing. Reply with one line.
+
+Then the Reviewer:
+
+> You are the Reviewer for Advent of Code day N. PUZZLE is the original and SPEC is a rewrite that must be a faithful reproduction of its ruleset in different words. Assume the draft has added something or dropped something, and find it. Fix SPEC in place. (1) For each statement in SPEC, find where PUZZLE's own prose says it. Delete or cut back anything it doesn't say: inferences, clarifications, consequences, rules visible only in an example, remarks about what is unspecified. (2) Add any rule, definition or number PUZZLE's prose states that SPEC lacks, no more precisely than PUZZLE puts it. (3) Reword any sentence or distinctive phrase copied from PUZZLE. (4) Remove story, examples, sample values and answers. Keep SPEC's shape: title, `## Input` / `## Part 1` / `## Part 2`, flat `- ` bullets. Read only those two files, edit only SPEC, and run nothing. Reply with one line per change, without quoting PUZZLE, or `no changes`.
+
+Show the user `aoc/dayN.puzzle.md` before committing.
 
 ### `loops` (after a promotion, or when asked)
 
@@ -105,4 +127,4 @@ Every few days (the rules suggest after days 4, 8 and 12). As for `loops`, in a 
 
 ### `status`
 
-List the days: which have an input, a solution, private checks, and which are promoted (`tests/dayN.checks`) — and whether `test.py` is green.
+List the days: which have an input, a solution, private checks, and which are promoted (`tests/dayN.checks.txt`) — and whether `test.py` is green.
