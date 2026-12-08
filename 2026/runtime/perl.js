@@ -167,7 +167,8 @@ const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '|
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
 const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
-const NAMED_UNARY = new Set(['int', 'abs', 'defined']);
+const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists']);
+const LAST = Symbol('last'); // thrown by `last`, caught by the innermost loop
 const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys']);
 
 function parse(src) {
@@ -239,6 +240,29 @@ function parse(src) {
           cond = { type: 'call', name: 'defined', args: [{ type: 'assign', op: '=', target: { type: 'var', sigil: '$', name: '_' }, value: cond }], line: t.line };
         return { type: 'while', cond, body: block(), line: t.line };
       }
+      if (t.value === 'for' || t.value === 'foreach') {
+        next(); expect('(');
+        const init = isOp(';') ? null : expr();
+        if (isOp(';')) { // C-style: for (init; cond; step)
+          next();
+          const cond = isOp(';') ? null : expr();
+          expect(';');
+          const step = isOp(')') ? null : expr();
+          expect(')');
+          return { type: 'cfor', init, cond, step, body: block(), line: t.line };
+        }
+        expect(')');
+        return { type: 'foreach', list: init, body: block(), line: t.line };
+      }
+      if (t.value === 'do' && isOp('{', toks[p + 1])) { // do BLOCK runs once before its loop test
+        next();
+        const body = block();
+        const m = next();
+        if (m.type !== 'ident' || !['while', 'until'].includes(m.value)) unsupported('do BLOCK without while or until', m);
+        const cond = expr();
+        if (!isOp('}')) expect(';');
+        return { type: 'dowhile', cond, negate: m.value === 'until', body, line: t.line };
+      }
     }
 
     const e = expr();
@@ -252,7 +276,11 @@ function parse(src) {
       } else if (m.value === 'for' || m.value === 'foreach') {
         next();
         s = { type: 'foreach', list: expr(), body, line: m.line };
-      } else if (m.value === 'while' || m.value === 'until') {
+      } else if (m.value === 'until') {
+        next();
+        const cond = { type: 'unop', op: '!', e: expr(), line: m.line };
+        s = { type: 'while', cond, body, line: m.line };
+      } else if (m.value === 'while') {
         unsupported(`statement modifier "${m.value}"`, m);
       }
     }
@@ -352,6 +380,7 @@ function parse(src) {
 
   function call(t) {
     const name = t.value;
+    if (name === 'last') return { type: 'loopctl', line: t.line };
     if (name === 'my') {
       const paren = isOp('(') && next();
       const vars = [];
@@ -503,6 +532,12 @@ class Interp {
 
   block(b) { for (const s of b.body) this.statement(s); }
 
+  // Runs one pass of a loop body; false when it said `last`.
+  iteration(body) {
+    try { this.block(body); return true; }
+    catch (e) { if (e === LAST) return false; throw e; }
+  }
+
   // Value of the last statement: a list for map blocks, a scalar for sort comparators.
   blockValue(b, inList) {
     let v = inList ? [] : undefined;
@@ -519,11 +554,17 @@ class Interp {
       case 'expr': this.scalar(s.expr); return;
       case 'sub': return; // defined up front by run()
       case 'if': if (truthy(this.scalar(s.cond)) !== s.negate) this.block(s.body); return;
-      case 'while': while (truthy(this.scalar(s.cond))) this.block(s.body); return;
+      case 'while': while (truthy(this.scalar(s.cond)) && this.iteration(s.body)); return;
+      case 'dowhile': do this.block(s.body); while (truthy(this.scalar(s.cond)) !== s.negate); return;
+      case 'cfor':
+        if (s.init) this.scalar(s.init);
+        for (; !s.cond || truthy(this.scalar(s.cond)); s.step && this.scalar(s.step))
+          if (!this.iteration(s.body)) break;
+        return;
       case 'foreach': {
         const items = this.list(s.list);
         const saved = this.scalars.get('_');
-        for (const v of items) { this.setScalar('_', v); this.block(s.body); }
+        for (const v of items) { this.setScalar('_', v); if (!this.iteration(s.body)) break; }
         this.scalars.set('_', saved);
         return;
       }
@@ -565,6 +606,10 @@ class Interp {
     switch (n.type) {
       case 'paren': return this.lvalue(n.e);
       case 'my': this.declare(n); return this.lvalue(n.target);
+      case 'assign': { // ($x = EXPR) =~ s/// edits $x; a my target is already declared by the assign
+        this.scalar(n);
+        return this.lvalue(n.target.type === 'my' ? n.target.target : n.target);
+      }
       case 'var':
         if (n.sigil === '$') return { get: () => this.getScalar(n.name), set: v => this.setScalar(n.name, v) };
         break;
@@ -644,6 +689,7 @@ class Interp {
       case 'var':
         if (n.sigil === '$') return this.getScalar(n.name);
         if (n.sigil === '@') return this.array(n.name).length;
+        if (n.sigil === '%') return this.hash(n.name).size;
         if (n.sigil === '$#') return this.array(n.name).length - 1;
         break;
       case 'elem':
@@ -660,6 +706,7 @@ class Interp {
       case 'match': return this.match(n) ? 1 : '';
       case 'subst': return this.subst(n);
       case 'readline': return this.lines[this.lineNo++];
+      case 'loopctl': throw LAST;
       case 'assign':
         if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).count;
         return this.assign(n);
@@ -685,6 +732,8 @@ class Interp {
       }
       case 'binop':
         if (n.op === '..') break; // flip-flop
+        if (n.op === '//') { const l = this.scalar(n.l); return l ?? this.scalar(n.r); } // right side only when needed
+        if (n.op === '=~' && n.r.type === 'subst') return this.bindSubst(n);
         return this.binop(n.op, this.scalar(n.l), this.scalar(n.r), n);
       case 'call': return this.call(n, 'scalar');
       case 'usercall': return this.callSub(n, 'scalar');
@@ -705,6 +754,7 @@ class Interp {
       case '<': return num(a) < num(b) ? 1 : '';
       case '<=>': { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? undefined : x < y ? -1 : x > y ? 1 : 0; }
       case 'cmp': { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; }
+      case 'eq': return str(a) === str(b) ? 1 : '';
     }
     throw new PerlError(`unsupported operator "${op}"`, n.line);
   }
@@ -716,8 +766,43 @@ class Interp {
     return m;
   }
 
+  // split /PAT/, EXPR: captures are kept, trailing empty fields go, and an empty match splits between characters.
+  splitOn(n) {
+    const [pat, subject] = n.args;
+    if (pat.type !== 'match') throw new PerlError('unsupported split pattern', n.line);
+    const rx = new RegExp(toRegExp(pat.re, pat.flags, n.line).source, pat.flags + 'g');
+    const target = str(subject ? this.scalar(subject) : this.getScalar('_'));
+    const out = [];
+    let start = 0, m;
+    while ((m = rx.exec(target))) {
+      if (m[0] === '') {
+        if (m.index >= target.length) break;
+        if (m.index === start) { rx.lastIndex = m.index + 1; continue; }
+      }
+      out.push(target.slice(start, m.index), ...m.slice(1));
+      start = rx.lastIndex = m.index + m[0].length;
+    }
+    out.push(target.slice(start));
+    while (out.length && (out.at(-1) === '' || out.at(-1) === undefined)) out.pop();
+    return out;
+  }
+
   // s/// on $_: each match's replacement is evaluated with $1.. set; returns the count, or '' for none.
   // With /r, $_ is left alone and the result string is returned (the original when nothing matched).
+  // EXPR =~ s///: $_ is borrowed for the substitution, and EXPR's variable gets the result.
+  bindSubst(n) {
+    const lv = this.lvalue(n.l);
+    const saved = this.getScalar('_');
+    this.setScalar('_', lv.get());
+    try {
+      const r = this.subst(n.r);
+      if (!n.r.flags.includes('r') && r !== '') lv.set(this.getScalar('_'));
+      return r;
+    } finally {
+      this.setScalar('_', saved);
+    }
+  }
+
   subst(n) {
     const re = toRegExp(n.re, n.flags.replace(/[gr]/g, ''), n.line);
     const global = n.flags.includes('g');
@@ -758,7 +843,7 @@ class Interp {
 
   isListTarget(t) {
     if (t.type === 'my') return this.isListTarget(t.target);
-    return t.type === 'list' || t.type === 'paren' || (t.type === 'var' && t.sigil === '@');
+    return t.type === 'list' || t.type === 'paren' || (t.type === 'var' && (t.sigil === '@' || t.sigil === '%'));
   }
 
   // (LIST) = ... and @a = ...; returns the right side's values (in scalar
@@ -769,6 +854,12 @@ class Interp {
     const values = this.list(n.value);
     let target = n.target;
     if (target.type === 'my') { this.declare(target); target = target.target; }
+    if (target.type === 'var' && target.sigil === '%') {
+      const h = this.hash(target.name);
+      h.clear();
+      for (let i = 0; i < values.length; i += 2) h.set(str(values[i]), values[i + 1]);
+      return { count: values.length, assigned: values.slice() };
+    }
     if (target.type === 'var') { this.setArray(target.name, values); return { count: values.length, assigned: values.slice() }; }
     const assigned = [];
     let i = 0;
@@ -801,6 +892,19 @@ class Interp {
     switch (n.name) {
       case 'defined': return arg() !== undefined ? 1 : '';
       case 'int': return Math.trunc(num(arg()));
+      case 'delete': {
+        const t = n.args[0];
+        if (t?.type !== 'helem') throw new PerlError('unsupported delete target', n.line);
+        const h = this.hash(t.name), k = str(this.scalar(t.key));
+        const v = h.get(k);
+        h.delete(k);
+        return v;
+      }
+      case 'exists': {
+        const t = n.args[0];
+        if (t?.type !== 'helem') throw new PerlError('unsupported exists target', n.line);
+        return this.hash(t.name).has(str(this.scalar(t.key))) ? 1 : '';
+      }
       case 'abs': return Math.abs(num(arg()));
       case 'say':
       case 'print': {
@@ -822,7 +926,10 @@ class Interp {
         return ctx === 'list' ? ks : ks.length;
       }
       case 'split': {
-        if (n.args.length) throw new PerlError('unsupported split with arguments', n.line);
+        if (n.args.length) {
+          const f = this.splitOn(n);
+          return ctx === 'list' ? f : f.length;
+        }
         // awk mode: split ' ', $_
         const f = str(this.getScalar('_')).replace(/^\s+/, '').split(/\s+/);
         while (f.length && f[f.length - 1] === '') f.pop();

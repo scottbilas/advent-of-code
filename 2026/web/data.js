@@ -18,6 +18,6 @@ window.AOC_DATA = [
       "source": "use feature ':5.36';\n\n@cycle = split //, 'roygbv';\n\nchomp(@lines = <>);\n$program = $lines[0];\n\n# part 1: walk the cycle, one step per char\nfor (split //, $program) {\n    do { $steps++; $pos = ($pos + 1) % @cycle } until $cycle[$pos] eq $_;\n}\nsay \"1: \", $steps;\n\n# part 2: count each color, then hop to the farthest color still left\n$count{$_}++ for split //, $program;\nwhile (%count) {\n    $back = 0;\n    $back++ until exists $count{$cycle[($at - $back) % @cycle]};\n    ($at, $dist) = (($at - $back) % @cycle, $dist - $back);\n    $dist += @cycle * delete $count{$cycle[$at]};\n}\nsay \"2: \", $dist;\n",
       "title": "Fulminating Farmland",
       "year": 2026,
-      "viz": false
+      "viz": true
    }
 ];
