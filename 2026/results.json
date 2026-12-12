@@ -1,8 +1,8 @@
 [
-  {"day": 1, "lang": "pl", "ms": 42, "parts": ["correct", "correct"]},
-  {"day": 2, "lang": "pl", "ms": 34, "parts": ["correct", "correct"]},
-  {"day": 3, "lang": "pl", "ms": 738, "parts": ["correct", "correct"]},
-  {"day": 4, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 1, "lang": "pl", "ms": 89, "parts": ["correct", "correct"]},
+  {"day": 2, "lang": "pl", "ms": 89, "parts": ["correct", "correct"]},
+  {"day": 3, "lang": "pl", "ms": 1069, "parts": ["correct", "correct"]},
+  {"day": 4, "lang": "pl", "ms": null, "parts": ["fail", "fail"], "note": "JS runtime crashed: unsupported function or bareword \"W\" at line 6"},
   {"day": 5, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 6, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 7, "lang": null, "ms": null, "parts": ["missing", "missing"]},
