@@ -40,7 +40,7 @@ Before `land` or `drop`, check `git config branch.<slug>.orchestrator` is `true`
 
 1. `git -C <worktree> status --short` must be empty; if not, ask the requester to commit.
 2. `git -C <worktree> rebase dev`. On a conflict, `git -C <worktree> rebase --abort` and stop.
-3. Squash: `git -C <worktree> reset --soft dev`, then commit with the requester's summary. A year's `RULES.md` change gets its own commit first, as the year's rules ask.
+3. Squash: `git -C <worktree> reset --soft dev`, then commit with the requester's summary.
 4. In the main checkout: `git merge --ff-only <slug>`. It touches only the branch's files, and refuses if another session has uncommitted edits in one of them: then stop.
 5. Close it (below).
 
