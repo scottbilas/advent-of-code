@@ -45,7 +45,7 @@ The user's only thing to remember. Show this, then the next step:
 | `/aoc check N` | Run the checks on the Solver's code (`--js`: in the JS runtime) |
 | `/aoc part2 N` | Fetch part 2's text and its samples once part 1 is accepted |
 | `/aoc promote N` | After the Solver's polish pass, freeze the day: tests, puzzle rewrite, site data, results grid; one commit on `dev` |
-| `/aoc loops` | Runtime then Site loop in a worktree, landed on `dev` |
+| `/aoc loops` | Runtime then Site loop in a worktree, landed on `dev`, then a full test run and re-timed results |
 | `/aoc janitor` | The occasional cleanup loop |
 | `/aoc login` | Refresh the adventofcode.com cookie |
 | `/aoc status` | Every day's state |
@@ -112,8 +112,9 @@ Don't show the user `aoc/dayN.puzzle.md` or ask about it: commit it with the day
 1. Ask the Orchestrator (`orchestrator` skill) for `new <year>-loops-dayN`, with no paths. Run everything below from that worktree's `<year>/` folder.
 2. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 3. `uv run ralph/loop.py site` — builds the day's visualization.
-4. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green. Then, from the worktree's root, `python update_results.py <year>` so the grid shows the day as passing in the JS runtime too, and commit the results files.
+4. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
 5. Ask the Orchestrator to `land <year>-loops-dayN`. The site goes live at the next push.
+6. Your last task, back in the main checkout on `dev`: `uv run tools/test.py --all` from `<year>/`, then `python update_results.py <year>` from the repo root, for fresh timings and a redrawn README grid and `results.svg` (the day shows as passing in the JS runtime too). Leave out any day that isn't promoted: if another session's unpromoted solver makes the run mark it "in progress", put its `<year>/results.json` entry back as committed and redraw with `python update_results.py --readme`. Commit "<year> results: re-time days 1-N" with only `<year>/results.json`, `<year>/web/results.js`, `README.md`, `results.svg` and `results/`. The user wants this commit even when only the timings changed, so `AGENTS.md`'s rule against timing-only churn doesn't apply here.
 
 Report each loop's pass lines as they finish. If a loop stops early (stuck, or edited a path it may not), stop and show the user why.
 
