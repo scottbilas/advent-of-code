@@ -170,8 +170,9 @@ const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'g
 const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
 const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists']);
 const LAST = Symbol('last'); // thrown by `last`, caught by the innermost loop
+class Return { constructor(value) { this.value = value; } } // thrown by `return`, caught by callSub
 const NEXT = Symbol('next'); // thrown by `next`: ends this pass of the innermost loop
-const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys', 'min']);
+const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys', 'min', 'shift', 'join']);
 
 function parse(src) {
   const toks = lex(src);
@@ -209,7 +210,11 @@ function parse(src) {
     const t = peek();
     if (isOp(';')) { next(); return null; }
     if (t.type === 'ident') {
-      if (t.value === 'use' || t.value === 'no') {
+      if (/^[A-Z_][A-Z0-9_]*$/.test(t.value) && isOp(':', toks[p + 1])) { // LABEL: loop
+        next(); next();
+        return { ...statement(), label: t.value };
+      }
+      if (t.value === 'use'|| t.value === 'no') {
         next();
         const what = peek().type === 'num' || /^v\d+$/.test(peek().value) ? 'version' : peek().value;
         // Pragmas that change meaning (integer, bigint, ...) must not be ignored silently.
@@ -401,7 +406,11 @@ function parse(src) {
 
   function call(t) {
     const name = t.value;
-    if (name === 'last' || name === 'next') return { type: 'loopctl', op: name, line: t.line };
+    if (name === 'last' || name === 'next') {
+      const label = peek().type === 'ident' && /^[A-Z_][A-Z0-9_]*$/.test(peek().value) ? next().value : null;
+      return { type: 'loopctl', op: name, label, line: t.line };
+    }
+    if (name === 'return') return { type: 'return', e: endOfList() ? null : expr(LIST_OP_BP), line: t.line };
     if (name === 'my') {
       const paren = isOp('(') && next();
       const vars = [];
@@ -554,9 +563,11 @@ class Interp {
   block(b) { for (const s of b.body) this.statement(s); }
 
   // Runs one pass of a loop body; false when it said `last`.
-  iteration(body) {
+  // A `next LABEL` / `last LABEL` is only ours when the loop carries that label; otherwise it passes through.
+  iteration(body, label) {
     try { this.block(body); return true; }
     catch (e) {
+      if (e?.label !== undefined) { if (e.label !== label) throw e; e = e.signal; }
       if (e === LAST) return false;
       if (e === NEXT) return true;
       throw e;
@@ -579,18 +590,19 @@ class Interp {
       case 'expr': this.scalar(s.expr); return;
       case 'sub': return; // defined up front by run()
       case 'if': if (truthy(this.scalar(s.cond)) !== s.negate) this.block(s.body); return;
-      case 'while': while (truthy(this.scalar(s.cond)) && this.iteration(s.body)); return;
+      case 'while': while (truthy(this.scalar(s.cond)) && this.iteration(s.body, s.label)); return;
       case 'dowhile': do this.block(s.body); while (truthy(this.scalar(s.cond)) !== s.negate); return;
       case 'cfor':
         if (s.init) this.scalar(s.init);
         for (; !s.cond || truthy(this.scalar(s.cond)); s.step && this.scalar(s.step))
-          if (!this.iteration(s.body)) break;
+          if (!this.iteration(s.body, s.label)) break;
         return;
       case 'foreach': {
         const items = this.list(s.list);
         const saved = this.scalars.get(s.var);
-        for (const v of items) { this.setScalar(s.var, v); if (!this.iteration(s.body)) break; }
-        this.scalars.set(s.var, saved);
+        try {
+          for (const v of items) { this.setScalar(s.var, v); if (!this.iteration(s.body, s.label)) break; }
+        } finally { this.scalars.set(s.var, saved); } // also when a labelled next/last leaves us
         return;
       }
     }
@@ -741,7 +753,8 @@ class Interp {
       case 'match': return this.match(n) ? 1 : '';
       case 'subst': return this.subst(n);
       case 'readline': return this.lines[this.lineNo++];
-      case 'loopctl': throw n.op === 'next' ? NEXT : LAST;
+      case 'return': throw new Return(n.e ? (this.subCtx === 'list' ? this.list(n.e) : this.scalar(n.e)) : this.subCtx === 'list' ? [] : undefined);
+      case 'loopctl': throw n.label ? { signal: n.op === 'next' ? NEXT : LAST, label: n.label } : n.op === 'next' ? NEXT : LAST;
       case 'assign':
         if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).count;
         return this.assign(n);
@@ -768,7 +781,7 @@ class Interp {
       case 'binop':
         if (n.op === '..') break; // flip-flop
         if (n.op === '//') { const l = this.scalar(n.l); return l ?? this.scalar(n.r); } // right side only when needed
-        if (n.op === '&&') { const l = this.scalar(n.l); return truthy(l) ? this.scalar(n.r) : l; }
+        if (n.op === '&&' || n.op === 'and') { const l = this.scalar(n.l); return truthy(l) ? this.scalar(n.r) : l; }
         if (n.op === '=~' && n.r.type === 'subst') return this.bindSubst(n);
         return this.binop(n.op, this.scalar(n.l), this.scalar(n.r), n);
       case 'call': return this.call(n, 'scalar');
@@ -792,6 +805,7 @@ class Interp {
       case '<=>': { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? undefined : x < y ? -1 : x > y ? 1 : 0; }
       case 'cmp': { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; }
       case 'eq': return str(a) === str(b) ? 1 : '';
+      case 'ne': return str(a) !== str(b) ? 1 : '';
     }
     throw new PerlError(`unsupported operator "${op}"`, n.line);
   }
@@ -922,9 +936,18 @@ class Interp {
     if (!sub) throw new PerlError(`Undefined subroutine &main::${n.name} called`, n.line);
     const args = n.args.flatMap(a => this.list(a));
     const saved = sub.params.map(p => this.scalars.get(p));
+    const savedArgs = this.arrays.get('_');
+    this.arrays.set('_', args.slice());
     sub.params.forEach((p, i) => this.setScalar(p, args[i]));
+    const savedCtx = this.subCtx;
+    this.subCtx = ctx;
     try { return this.blockValue(sub.body, ctx === 'list'); }
-    finally { sub.params.forEach((p, i) => this.scalars.set(p, saved[i])); }
+    catch (e) { if (e instanceof Return) return e.value; throw e; }
+    finally {
+      this.subCtx = savedCtx;
+      sub.params.forEach((p, i) => this.scalars.set(p, saved[i]));
+      this.arrays.set('_', savedArgs);
+    }
   }
 
   call(n, ctx) {
@@ -963,6 +986,11 @@ class Interp {
         a.push(...rest.flatMap(r => this.list(r)));
         return a.length;
       }
+      case 'join': {
+        const [sep, ...rest] = n.args.flatMap(a => this.list(a));
+        return rest.map(str).join(str(sep));
+      }
+      case 'shift': return this.array('_').shift();
       case 'keys': {
         const t = n.args[0];
         if (t?.type !== 'var' || t.sigil !== '%') throw new PerlError('unsupported keys target', n.line);

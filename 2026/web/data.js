@@ -38,6 +38,6 @@ window.AOC_DATA = [
       "source": "use feature ':5.36';\n\n# the shortest width the line repeats at: each column (chars a width apart) holds one letter,\n# ? matches any\nsub solve {\n    @c = split //, shift;\n    W: for $w (1 .. @c) {\n        @col = ();\n        for (0 .. $#c) {\n            next if $c[$_] eq '?';\n            next W if defined $col[$_ % $w] and $col[$_ % $w] ne $c[$_];\n            $col[$_ % $w] = $c[$_];\n        }\n        return $w;\n    }\n}\n\nchomp(@lines = <>);\n$sum += solve($_) for @lines;\nsay \"1: $sum\";\nsay \"2: \", solve(join '', @lines);\n",
       "title": "Perilous Pier",
       "year": 2026,
-      "viz": false
+      "viz": true
    }
 ];
