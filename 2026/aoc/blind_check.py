@@ -7,8 +7,9 @@ passed. The Solver's command: it never prints inputs, expected answers, sample
 answers or the solution's stderr.
 
 Per block and part: ok, FAIL (wrong answer), no answer (none or blank),
-ran (an answer, but nothing to compare it to; the input only, as a sample lists
-just the parts it has answers for); per block: error (nonzero exit) or timeout.
+ran <answer> (the solution's answer for the real input, which has nothing to
+compare it to; the input only, as a sample lists just the parts it has answers
+for); per block: error (nonzero exit) or timeout.
 Each block's run time follows it, and the last line repeats all the times, so
 that line alone is enough to report.
 
@@ -38,7 +39,7 @@ def status(want: str | None, have: str | None) -> str:
     if not have:
         return "no answer"
     if want is None:
-        return "ran"
+        return f"ran {have}"
     return "ok" if have == want else "FAIL"
 
 
@@ -76,7 +77,7 @@ def main() -> int:
                         answers = r.answers
             elapsed = f"{time.perf_counter() - start:.2f}s"
             times.append(f"{b.name} {elapsed}")
-            bad += sum(not c.endswith(("ok", "ran")) for c in cols)
+            bad += sum(not (c.endswith("ok") or " ran " in c) for c in cols)
             print(f"  {b.name:<16} {'  '.join(cols)}  {elapsed}")
     finally:
         aoclib.cleanup(blocks)

@@ -18,7 +18,7 @@ The user describes the approach, then leaves you to it. They never paste samples
 4. A `FAIL`, `error` or `timeout` means a real bug, or an approach too slow for the real input. Re-read the description and your own tests to find it. Never make trial changes to see whether a block flips: that's guessing at a hidden test.
 5. After two attempts at the same block that still fail, stop and ask the user, saying which block and what you tried. Also stop and ask whenever you're stuck or the description doesn't add up.
 
-`blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran` (an answer, but nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or expected answers, so don't ask for them. Its one exception is `--answers`, which adds what your solution answers for the real input.
+`blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran <answer>` (your answer for the real input, with nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or expected answers, so don't ask for them. Its one exception is `--answers`, which adds what your solution answers for the real input.
 
 ## Tweaks after it's solved
 
@@ -122,7 +122,7 @@ done_testing;
 
 ## Replies
 
-Report back only when `blind-check` is green or you're stuck. Keep it short: a sentence on what you wrote or changed, then the last line of `blind-check`, which has the timings. When all is well that's enough: no test output, per-block lines or command lists. Otherwise name only what failed. When a part goes green, or the user asks, run with `--answers` and give them the real input's answers.
+Report back only when `blind-check` is green or you're stuck. Keep it short: a sentence on what you wrote or changed, then the last line of `blind-check`, which has the timings. When all is well that's enough: no test output, per-block lines or command lists. Otherwise name only what failed. When a part goes green, or the user asks, run with `--answers` and give them the real input's answers. A `ran <answer>` line already has one: always give it to the user, who needs it to try on adventofcode.com.
 
 ## Git
 
