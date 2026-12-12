@@ -1,6 +1,6 @@
 # AoC 2026: The Rules
 
-The plan for this year, written before day 1. These rules are fixed for the year. If one turns out to be wrong, change it here and say why, in the same commit as whatever follows from it: a commit is one change, however many files it touches. Don't just drift away from it.
+The plan for this year, written before day 1. These rules are fixed for the year. To change one, edit it here and say why, in the same commit as whatever follows from it: a commit is one change, however many files it touches. Don't just drift away from it.
 
 ## The idea
 
