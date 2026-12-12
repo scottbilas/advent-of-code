@@ -18,13 +18,13 @@ Everything runs on my Windows machine. The cloud is only where the site is hoste
 |---|---|---|---|
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
 | **Host** | Claude Code session in the main checkout on `dev`, following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
-| **Solver** | Claude Code session in `2026/aoc/` (Haiku, medium effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs its own tests and `blind-check` after every change until they're green, then reports; reports the real input's answers when a part goes green | Reads puzzle text, checks or input data; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Solver** | Claude Code session in `2026/aoc/` (Haiku, low effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs its own tests and `blind-check` after every change until they're green, then reports; reports the real input's answers when a part goes green | Reads puzzle text, checks or input data; visits adventofcode.com; tunes code to pass tests it can't see |
 | **Extractor** | One-shot subagent of the Host (Sonnet, medium effort), run by `start` and `part2` | Copies the puzzle's examples and the answers it states into my checks file, then reports "done" and the block names | Reports inputs or answers; touches answers I filled in; talks to the Solver |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the Host in a worktree | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
 | **Janitor** | Ralph loop (`janitor`), every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
 
-Default model for the agents: Haiku at medium effort. I can change this per role.
+Default model for the agents: Haiku at medium effort, except the Solver at low. I can change this per role.
 
 Solving and the fun part (interpreter, website) meet in a single **promote** commit (below).
 
@@ -144,7 +144,7 @@ Advent of Code asks people not to republish its puzzle text or inputs, and the r
   index.html            redirects to web/ (the Pages root)
   aoc/                  the Solver's folder: its session starts here
     CLAUDE.md           the Solver's standing instructions
-    .claude/settings.json   Haiku, medium effort, and what it may not read
+    .claude/settings.json   Haiku, low effort, and what it may not read
     dayN.solver.pl      mine to optimize after promotion
     dayN.solver.t       the Solver's own tests for it
     dayN.input.txt      the input, encoded, committed only at promotion
