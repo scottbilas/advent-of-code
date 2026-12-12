@@ -7,7 +7,7 @@ committing after each pass, until a pass replies DONE.
 
 Stops (leaving the tree as is, uncommitted) if a pass edits a path outside the
 prompt's "may edit:" line, or after two passes in a row change nothing.
-RALPH_MODEL / RALPH_EFFORT override the default haiku / medium.
+RALPH_MODEL / RALPH_EFFORT override the default sonnet / medium.
 
 Usage:
   loop.py <role> [--max=<n>]
@@ -71,7 +71,7 @@ def main() -> int:
     allowed = ["Read", "Edit", "Write", "Glob", "Grep"] + [f"{shell}({c})" for shell in ("Bash", "PowerShell") for c in commands]
     denied = ["WebFetch", "WebSearch"] + [f"{t}({p})" for t in ("Read", "Edit") for p in ("//**/private/**", "~/.adventofcode.session")]
 
-    model = os.environ.get("RALPH_MODEL", "haiku")
+    model = os.environ.get("RALPH_MODEL", "sonnet")
     effort = os.environ.get("RALPH_EFFORT", "medium")
     idle = 0
     for n in range(1, max_passes + 1):

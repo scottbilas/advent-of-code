@@ -24,7 +24,7 @@ Everything runs on my Windows machine. The cloud is only where the site is hoste
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
 | **Janitor** | Ralph loop (`janitor`), every few days (after days 4, 8, 12) | Simplifies and shrinks the runtime and site; removes drift and dead code | Changes behavior: all tests must stay green |
 
-Default model for the agents: Haiku at medium effort, except the Solver at low. I can change this per role.
+Default model for the agents: Sonnet at medium effort. The Solver is Haiku at low. I can change this per role.
 
 Solving and the fun part (interpreter, website) meet in a single **promote** commit (below).
 
