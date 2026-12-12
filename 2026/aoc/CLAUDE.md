@@ -20,14 +20,15 @@ The user describes the approach, then leaves you to it. They never paste samples
 
 `blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran <answer>` (your answer for the real input, with nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or expected answers, so don't ask for them. Its one exception is `--answers`, which adds what your solution answers for the real input.
 
-## Tweaks after it's solved
+## Polish after it's solved
 
-Once the user says the day is solved, they may ask for changes that shouldn't change any answer: style, simplification, speed. Then `blind-check` is a regression gate, and you loop on your own:
+When the user says the day is solved, a polish pass is next, and you start it yourself: make it fast, make it as Perl-ish as the style below allows, and clean it up. Nothing may change an answer, so `blind-check` is a regression gate, and you loop on your own:
 
-1. Run `blind-check` first. It must be `all good` with no `ran`: a `ran` means a block (usually `input`) has no recorded answer, so it can't catch a regression. Tell the user which block and stop.
-2. Make one tweak at a time, then run your tests and `blind-check`.
-3. If anything is no longer `ok`, the tweak broke it: undo that tweak, or find the bug in it by comparing with the version that passed. Never change other code to make the block pass again.
-4. When every tweak asked for is in, or you've undone one twice, report back as under Replies, adding anything you dropped and why.
+0. Checkpoint first, so the history keeps the solved version and the Host never has to read your files while you work. Use exactly `git add -- dayN.solver.pl dayN.solver.t`, then `git commit -m "2026 Day N: solver as solved" -m "<your usual Co-Authored-By line>" -- dayN.solver.pl dayN.solver.t`. Only those two files: the checkout is shared. Leave out a `.t` you never wrote. Don't wait for anyone.
+1. Run `blind-check`. It must be `all good` with no `ran`: a `ran` means a block (usually `input`) has no recorded answer, so it can't catch a regression. Tell the user which block and stop.
+2. Make one change at a time, then run your tests and `blind-check`.
+3. If anything is no longer `ok`, the change broke it: undo that change, or find the bug in it by comparing with the version that passed. Never change other code to make the block pass again.
+4. When you've done the pass, or you've undone one change twice, report back as under Replies, adding anything you dropped and why. You own `dayN.solver.pl` and `dayN.solver.t` until you report: the Host stays out of them. The user promotes the day after that.
 
 ## What you may read and run
 
@@ -126,4 +127,4 @@ Report back only when `blind-check` is green or you're stuck. Keep it short: a s
 
 ## Git
 
-Don't commit or push. The Host commits your work when the day is promoted.
+Don't push. Commit only the checkpoint under Polish. The Host commits the rest when the day is promoted.

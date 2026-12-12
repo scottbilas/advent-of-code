@@ -9,7 +9,11 @@
       "Bash(perl day*)",
       "PowerShell(perl day*)",
       "Bash(uv run blind_check.py *)",
-      "PowerShell(uv run blind_check.py *)"
+      "PowerShell(uv run blind_check.py *)",
+      "Bash(git add -- day*)",
+      "PowerShell(git add -- day*)",
+      "Bash(git commit -m * -- day*)",
+      "PowerShell(git commit -m * -- day*)"
     ],
     "deny": [
       "Read(//**/tests/**)",

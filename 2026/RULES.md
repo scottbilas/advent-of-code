@@ -18,7 +18,7 @@ Everything runs on my Windows machine. The cloud is only where the site is hoste
 |---|---|---|---|
 | **Me** | — | Reads the puzzle, works out the algorithm, writes the checks, decides when a part is solved and when a day gets promoted | Hand-writes code (barring emergencies; see Exceptions) |
 | **Host** | Claude Code session in the main checkout on `dev`, following the `/aoc` skill (`.claude/skills/aoc/`) | Runs everything around the puzzle: login, `get`, `check`, promotion, the agent loops | Writes solution code; passes anything to the Solver |
-| **Solver** | Claude Code session in `2026/aoc/` (Haiku, low effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs its own tests and `blind-check` after every change until they're green, then reports; reports the real input's answers when a part goes green | Reads puzzle text, checks or input data; visits adventofcode.com; tunes code to pass tests it can't see |
+| **Solver** | Claude Code session in `2026/aoc/` (Haiku, low effort), briefed by `aoc/CLAUDE.md` and fenced in by `aoc/.claude/settings.json` | Turns what I describe into Perl. Runs its own tests and `blind-check` after every change until they're green, then reports; reports the real input's answers when a part goes green; when I say the day is solved, commits its two files once, then polishes them | Reads puzzle text, checks or input data; visits adventofcode.com; tunes code to pass tests it can't see |
 | **Extractor** | One-shot subagent of the Host (Sonnet, medium effort), run by `start` and `part2` | Copies the puzzle's examples and the answers it states into my checks file, then reports "done" and the block names | Reports inputs or answers; touches answers I filled in; talks to the Solver |
 | **Runtime** | Ralph loop (`ralph/loop.py runtime`), run by the Host in a worktree | Extends the JS interpreter until every promoted day matches native Perl | Edits solutions, checks or answers |
 | **Site** | Ralph loop (`site`) | Builds the web harness and per-day visualizations | Edits solutions, checks or answers |
@@ -34,9 +34,10 @@ I talk to the Host in plain words or `/aoc` commands; it runs the tools. Everyth
 
 1. **Start** (`/aoc start N`). It renames itself "2026 Day N Host", checks my adventofcode.com login (`tools/login.py`, which opens a browser window for me if the cookie has expired), then runs `get.py N`: `dayN.input.txt`, the puzzle text (`dayN.md`) and, the first time, a starter `dayN.checks`, all into the gitignored `private/`. It shows me the puzzle, then the Extractor adds the puzzle's examples to my checks, and it starts the Solver session ("2026 Day N Solver") in `aoc/`.
 2. **Solve.** I describe the approach in the Solver session, and it writes `aoc/dayN.solver.pl`, checking itself with `blind-check` until it's green or stuck. `/aoc check N` shows me my checks with their values; I pass on to the Solver whatever I choose. `/aoc part2 N` fetches part 2 once part 1 is in, and the Extractor adds part 2's examples and answers.
-3. **Promote** (`/aoc promote N`, only when I say). My checks and the input are written ROT47 encoded to `tests/dayN.checks.txt` and `aoc/dayN.input.txt` (`promote.py`), a rewrite of the puzzle goes in `aoc/dayN.puzzle.md` (see Publishing), the site data is rebaked, `update_results.py` redraws the results grid, and it's one commit on `dev` ("2026 Day N"). I may still optimize the solution afterwards (get it working, then make it good); commit that and run the loops again.
-4. **Loops** (`/aoc loops`). In a worktree the repo's Orchestrator makes (`2026-loops-dayN`): the Runtime loop fixes the interpreter until day N and every earlier day pass, then the Site loop adds the day's visualization. The Orchestrator squash-lands it on `dev`; it deploys when I push. If I push before the runtime catches up, the site shows that day's `unsupported …` error, which is fine.
-5. **Janitor** (`/aoc janitor`, occasionally). Cleans up in a worktree of its own, landed the same way.
+3. **Polish.** Once both parts are solved I tell the Solver. It commits its two files as they are (`2026 Day N: solver as solved`, so the history keeps the original), then optimizes, Perl-ifies and cleans up, with `blind-check` as its regression gate, and reports. The Solver owns those two files until it reports and the Host stays out of them, so nothing collides and nobody waits.
+4. **Promote** (`/aoc promote N`, only when I say, after the polish). My checks and the input are written ROT47 encoded to `tests/dayN.checks.txt` and `aoc/dayN.input.txt` (`promote.py`), a rewrite of the puzzle goes in `aoc/dayN.puzzle.md` (see Publishing), the site data is rebaked, `update_results.py` redraws the results grid, and it's one commit on `dev` ("2026 Day N"). I never review the rewrite before it's committed; I spot-check it afterwards. If I change a promoted solution later, rebake, commit and run the loops again.
+5. **Loops** (`/aoc loops`). In a worktree the repo's Orchestrator makes (`2026-loops-dayN`): the Runtime loop fixes the interpreter until day N and every earlier day pass, then the Site loop adds the day's visualization. The Orchestrator squash-lands it on `dev`; it deploys when I push. If I push before the runtime catches up, the site shows that day's `unsupported …` error, which is fine.
+6. **Janitor** (`/aoc janitor`, occasionally). Cleans up in a worktree of its own, landed the same way.
 
 Days can lag behind on the site. Solving never waits for the loops.
 
@@ -145,7 +146,7 @@ Advent of Code asks people not to republish its puzzle text or inputs, and the r
   aoc/                  the Solver's folder: its session starts here
     CLAUDE.md           the Solver's standing instructions
     .claude/settings.json   Haiku, low effort, and what it may not read
-    dayN.solver.pl      mine to optimize after promotion
+    dayN.solver.pl      the solution: committed as solved, then polished, then promoted
     dayN.solver.t       the Solver's own tests for it
     dayN.input.txt      the input, encoded, committed only at promotion
     dayN.puzzle.md      the puzzle rewritten, committed only at promotion
