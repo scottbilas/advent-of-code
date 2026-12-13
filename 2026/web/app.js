@@ -17,6 +17,7 @@ const applyTheme = t => {
 };
 applyTheme(store.get('theme') || '');
 themeButtons.forEach(b => b.onclick = () => { applyTheme(b.dataset.t); store.set('theme', b.dataset.t); });
+$('#puzzle').ontoggle = () => store.set('puzzle', $('#puzzle').open ? 'open' : 'closed');
 
 // ---- state --------------------------------------------------------------
 let cur = null;      // { meta, blocks, viz }
@@ -42,17 +43,18 @@ function loadViz(day) {
 // "- " bullets, `code`), so a tiny renderer does and the site keeps working offline.
 function renderPuzzle(md) {
   const inline = s => escHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>');
-  const out = [];
+  const columns = [[]];   // the parts get a column of their own where there's room
   let items = [];
-  const flush = () => { if (items.length) out.push(`<ul>${items.join('')}</ul>`); items = []; };
+  const flush = () => { if (items.length) columns.at(-1).push(`<ul>${items.join('')}</ul>`); items = []; };
   for (const l of md.split('\n')) {
     if (l.startsWith('- ')) { items.push(`<li>${inline(l.slice(2))}</li>`); continue; }
     flush();
-    if (l.startsWith('## ')) out.push(`<h2>${inline(l.slice(3))}</h2>`);
-    else if (l.trim() && !l.startsWith('# ')) out.push(`<p>${inline(l)}</p>`);
+    if (l.startsWith('## Part ') && columns.length === 1) columns.push([]);
+    if (l.startsWith('## ')) columns.at(-1).push(`<h2>${inline(l.slice(3))}</h2>`);
+    else if (l.trim() && !l.startsWith('# ')) columns.at(-1).push(`<p>${inline(l)}</p>`);
   }
   flush();
-  return out.join('\n');
+  return columns.map(c => `<div>${c.join('\n')}</div>`).join('');
 }
 
 // tools/aoclib.py has the same.
@@ -106,7 +108,7 @@ async function show(meta) {
 
   $('#original').href = `https://adventofcode.com/${meta.year}/day/${meta.day}`;
   $('#solution').href = `https://github.com/scottbilas/advent-of-code/blob/dev/${meta.year}/aoc/day${meta.day}.solver.pl`;
-  $('#puzzle').open = true;
+  $('#puzzle').open = store.get('puzzle') !== 'closed';
   $('#puzzle-text').innerHTML = renderPuzzle(meta.puzzle);
 
   const blocks = parseChecks(rot47(meta.checks));
@@ -144,10 +146,12 @@ function markChips() {
 }
 
 // ---- editor ---------------------------------------------------------------
-// Edits live only in the page. The viz follows the committed solution's variable
-// names, so it's hidden while the code differs.
+// Edits live only in the page. A viz watches the committed solution's variable
+// names, so it shows as much of an edited one as still uses them.
 const original = () => cur.meta.source.replace(/\n$/, '');
 const edited = () => $('#src').value !== original();
+let ran = '';   // the source of the last run
+const stale = () => $('#src').value !== ran;
 
 function renderCode() {
   const src = $('#src').value;
@@ -158,8 +162,10 @@ function renderCode() {
 
 $('#src').oninput = () => {
   renderCode();
-  if (edited()) { clearRun(); $('#viz-panel').hidden = true; }
-  else runOne();
+  if (!edited()) return runOne();
+  // the last run stays up, stopped: hiding the viz would make the editor jump
+  player?.pause();
+  $('#rt-note').textContent = 'js runtime · edited, not run yet';
 };
 $('#src').onkeydown = e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runOne(); }
@@ -180,7 +186,8 @@ function workerMain() {
       try { out = Perl.run(source, { input, taps }); }
       catch (e) { err = e.message; }
       const ms = performance.now() - t;
-      if (condense && watch && !err) trace = condense(trace);
+      // edited code may not have what prepare looks for
+      if (condense && watch && !err) try { trace = condense(trace); } catch (e) { console.warn(e); trace = null; }
       return { out, err, ms, trace };
     }));
   };
@@ -196,7 +203,7 @@ function cancel() {
 // Resolves to one result per block. A newer run cancels this one, which then never resolves.
 function execute(blocks, record) {
   cancel();
-  const viz = record && !edited() ? cur.viz : null;
+  const viz = record ? cur.viz : null;
   const worker = job = new Worker(workerUrl);
   $('#busy').hidden = false;
   return new Promise(done => {
@@ -243,15 +250,24 @@ function clearRun() {
 async function runOne() {
   const block = cur.blocks.find(b => b.name === picked);
   clearRun();
+  ran = $('#src').value;
   const [res] = await execute([block], true);
   $('#results tbody').replaceChildren(row(block, res));
   const out = $('#output');
   out.classList.toggle('err', !!res.err);
   out.textContent = res.err ? `runtime error: ${res.err}` : res.out;
   $('#rt-note').textContent = edited() ? 'js runtime · edited' : 'js runtime';
-  const showViz = !!cur.viz && !edited() && !res.err;
+  const showViz = !!cur.viz && !res.err;
   $('#viz-panel').hidden = !showViz;
-  if (showViz) startViz(res.trace, block);
+  if (!showViz) return;
+  try {
+    if (!res.trace) throw new Error('nothing to play');
+    startViz(res.trace, block);
+  } catch (e) {
+    console.warn(e);
+    player = null;
+    $('#viz').textContent = `The visualization can't follow this code. It watches ${cur.viz.watch.join(', ')}.`;
+  }
 }
 
 $('#run').onclick = () => runOne();
@@ -280,7 +296,14 @@ function startViz(trace, block) {
   const at = parts.map(() => 0);   // how far each view is, 0..1
   const boxes = parts.map(() => el.appendChild(document.createElement('div')));
   let playing = true;
-  const lines = [];   // each view's current source line, 0 for none
+  const lines = [];   // each view's current source line
+  // side by side, the code follows the first view that's still running; none is marked once all are done
+  const highlight = () => {
+    const running = at.findIndex(x => x < 1);
+    const was = document.querySelector('.code .ln.hit');
+    const now = running < 0 || stale() ? null : document.querySelectorAll('.code .ln')[lines[running] - 1];
+    if (was !== now) { was?.classList.remove('hit'); now?.classList.add('hit'); }
+  };
   const setPlaying = on => {
     playing = on;
     views.forEach(v => v.play(on));
@@ -296,17 +319,12 @@ function startViz(trace, block) {
       if (parts.length === 1) $('#viz-pos').textContent = `${i} / ${n}`;
       else $('#viz-pos').textContent = `${Math.round(Math.min(...at) * 100)} / 100`;
       $('#viz-seek').value = Math.min(...at) * 1000;
+      highlight();
     },
-    // side by side, the code follows the first view that's still running
-    onLine: line => {
-      lines[k] = line;
-      const running = at.findIndex(x => x < 1);
-      document.querySelectorAll('.code .ln.hit').forEach(x => x.classList.remove('hit'));
-      document.querySelectorAll('.code .ln')[lines[running < 0 ? parts.length - 1 : running] - 1]?.classList.add('hit');
-    },
+    onLine: line => { lines[k] = line; highlight(); },
   }));
-  player = { stop: () => views.forEach(v => v.stop()) };
-  setPlaying(true);
+  player = { stop: () => views.forEach(v => v.stop()), pause: () => setPlaying(false) };
+  setPlaying(!stale());
   $('#viz-play').onclick = () => {
     if (Math.min(...at) >= 1) { views.forEach(v => v.seek(0)); setPlaying(true); }
     else setPlaying(!playing);
