@@ -280,6 +280,7 @@ function startViz(trace, block) {
   const at = parts.map(() => 0);   // how far each view is, 0..1
   const boxes = parts.map(() => el.appendChild(document.createElement('div')));
   let playing = true;
+  const lines = [];   // each view's current source line, 0 for none
   const setPlaying = on => {
     playing = on;
     views.forEach(v => v.play(on));
@@ -296,10 +297,12 @@ function startViz(trace, block) {
       else $('#viz-pos').textContent = `${Math.round(Math.min(...at) * 100)} / 100`;
       $('#viz-seek').value = Math.min(...at) * 1000;
     },
+    // side by side, the code follows the first view that's still running
     onLine: line => {
-      if (k) return;
+      lines[k] = line;
+      const running = at.findIndex(x => x < 1);
       document.querySelectorAll('.code .ln.hit').forEach(x => x.classList.remove('hit'));
-      document.querySelectorAll('.code .ln')[line - 1]?.classList.add('hit');
+      document.querySelectorAll('.code .ln')[lines[running < 0 ? parts.length - 1 : running] - 1]?.classList.add('hit');
     },
   }));
   player = { stop: () => views.forEach(v => v.stop()) };

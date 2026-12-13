@@ -74,17 +74,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 
-.layout { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
-.days { border-right: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.layout { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
+.days { border-right: 1px solid var(--line); padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .day-link {
-  display: flex; align-items: baseline; gap: 10px; text-align: left; width: 100%;
-  background: transparent; border: 1px solid transparent; padding: 8px 10px;
+  display: flex; align-items: baseline; gap: 15px; text-align: left; width: 100%;
+  background: transparent; border: 1px solid transparent; padding: 5px 8px;
 }
-.day-link .n { font-family: "JetBrains Mono", monospace; color: var(--accent); font-weight: 600; min-width: 2.2em; }
+.day-link .n { font-family: "JetBrains Mono", monospace; color: var(--accent); font-weight: 600; min-width: 2ch; text-align: center; }
 .day-link.on { background: var(--panel); border-color: var(--line); }
 .day-link .t { font-size: 14px; }
 
-main { padding: 22px 24px 40px; min-width: 0; overflow-y: auto; }
+main { padding: 14px 16px 32px; min-width: 0; overflow-y: auto; }
 .board { padding: 16px; max-width: 765px; }
 .board svg { display: block; width: 100%; height: auto; }
 /* the SVG follows the system theme on its own; these follow the theme buttons */
