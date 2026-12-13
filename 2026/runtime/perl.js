@@ -89,7 +89,7 @@ function lex(src) {
       continue;
     }
     if (c === '@') { // Perl has no binary @
-      if (src[i + 1] === '$') { i++; push('cast', '@'); continue; } // @$ref: the $ref is lexed next
+      if (src[i + 1] === '$' || src[i + 1] === '{') { i++; push('cast', '@'); continue; } // @$ref, @{expr}: lexed next
       const r = at(/@([A-Za-z_]\w*(?:::\w+)*|_)/y);
       if (r) { i += r[0].length; push('var', r[1], { sigil: '@' }); continue; }
     }
@@ -168,15 +168,16 @@ const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '|
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
 const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
-const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists']);
+const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists', 'caller']);
 const LAST = Symbol('last'); // thrown by `last`, caught by the innermost loop
 class Return { constructor(value) { this.value = value; } } // thrown by `return`, caught by callSub
 const NEXT = Symbol('next'); // thrown by `next`: ends this pass of the innermost loop
-const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys', 'min', 'shift', 'join']);
+const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys', 'min', 'shift', 'join', 'sprintf', 'sum0']);
 
 function parse(src) {
   const toks = lex(src);
   let p = 0;
+  const constants = new Map();
   const peek = () => toks[p];
   const next = () => toks[p++];
   const isOp = (v, t = peek()) => opText(t) === v;
@@ -217,6 +218,14 @@ function parse(src) {
       if (t.value === 'use'|| t.value === 'no') {
         next();
         const what = peek().type === 'num' || /^v\d+$/.test(peek().value) ? 'version' : peek().value;
+        if (what === 'constant') { // use constant NAME => expr: the name stands for the expression
+          next();
+          const name = next().value;
+          expect('=>');
+          constants.set(name, expr(0));
+          expect(';');
+          return null;
+        }
         // Pragmas that change meaning (integer, bigint, ...) must not be ignored silently.
         if (!['feature', 'strict', 'warnings', 'version', 'List::Util'].includes(what)) unsupported(`${t.value} ${what}`);
         while (!isOp(';')) next();
@@ -238,6 +247,12 @@ function parse(src) {
           next();
         }
         return { type: 'sub', name, params, body: block(), line: t.line };
+      }
+      if (t.value === 'if' || t.value === 'unless') {
+        next(); expect('(');
+        const cond = expr();
+        expect(')');
+        return { type: 'if', cond, negate: t.value === 'unless', body: block(), line: t.line };
       }
       if (t.value === 'while') {
         next(); expect('(');
@@ -303,6 +318,13 @@ function parse(src) {
       const t = peek();
       const op = opText(t);
       if (op === '++' || op === '--') { next(); left = { type: 'postfix', op, e: left, line: t.line }; continue; }
+      if (op === '->' && isOp('(', toks[p + 1])) {
+        next(); next();
+        const args = isOp(')') ? [] : asList(expr(0)).items;
+        expect(')');
+        left = { type: 'callref', f: left, args, line: t.line };
+        continue;
+      }
       const bp = BINARY[op];
       if (!bp || bp[0] < minBp) break;
       next();
@@ -406,10 +428,12 @@ function parse(src) {
 
   function call(t) {
     const name = t.value;
-    if (name === 'last' || name === 'next') {
+    if (constants.has(name)) return constants.get(name);
+    if (name === 'last'|| name === 'next') {
       const label = peek().type === 'ident' && /^[A-Z_][A-Z0-9_]*$/.test(peek().value) ? next().value : null;
       return { type: 'loopctl', op: name, label, line: t.line };
     }
+    if (name === 'sub' && isOp('{')) return { type: 'anonsub', params: [], body: block(), line: t.line };
     if (name === 'return') return { type: 'return', e: endOfList() ? null : expr(LIST_OP_BP), line: t.line };
     if (name === 'my') {
       const paren = isOp('(') && next();
@@ -533,6 +557,14 @@ function toRegExp(src, flags, line) {
   if (re) return re;
   for (const f of flags) if (!'ims'.includes(f)) throw new PerlError(`unsupported regex flag "${f}"`, line);
   if (/\$\w|@\w/.test(src.replace(/\\./g, ''))) throw new PerlError('unsupported interpolation in regex', line);
+  src = src.replace(/\\([\s\S])/g, (m, c) => c === 'z' ? '(?![\\s\\S])' : m); // \z is end of string; JS reads it as "z"
+  // Perl lets a group name repeat (%+ takes the first that matched); JS doesn't, so number the repeats.
+  const seen = new Map();
+  src = src.replace(/\(\?<([A-Za-z_]\w*)>/g, (m, name) => {
+    const k = seen.get(name) ?? 0;
+    seen.set(name, k + 1);
+    return k ? `(?<${name}__${k}>` : m;
+  });
   re = new RegExp(src, flags);
   regexCache.set(key, re);
   return re;
@@ -638,6 +670,12 @@ class Interp {
     return h;
   }
 
+  setHash(name, pairs) {
+    const h = this.hash(name);
+    h.clear();
+    for (let i = 0; i < pairs.length; i += 2) h.set(str(pairs[i]), pairs[i + 1]);
+  }
+
   // Something assignable: { get(), set(v) }.
   lvalue(n) {
     switch (n.type) {
@@ -708,7 +746,8 @@ class Interp {
         if (n.op === '=' && this.isListTarget(n.target)) return this.listAssign(n).assigned;
         break;
       case 'cond': return truthy(this.scalar(n.cond)) ? this.list(n.then) : this.list(n.else);
-      case 'usercall': return this.callSub(n, 'list');
+      case 'usercall':
+      case 'callref': return this.callSub(n, 'list');
       case 'call':
         if (['sort', 'map', 'grep', 'split', 'keys'].includes(n.name)) return this.call(n, 'list');
         break;
@@ -781,11 +820,19 @@ class Interp {
       case 'binop':
         if (n.op === '..') break; // flip-flop
         if (n.op === '//') { const l = this.scalar(n.l); return l ?? this.scalar(n.r); } // right side only when needed
+        if (n.op === '||') { const l = this.scalar(n.l); return truthy(l) ? l : this.scalar(n.r); }
         if (n.op === '&&' || n.op === 'and') { const l = this.scalar(n.l); return truthy(l) ? this.scalar(n.r) : l; }
         if (n.op === '=~' && n.r.type === 'subst') return this.bindSubst(n);
+        if (n.op === '=~' && n.r.type === 'match') { // match against EXPR instead of $_
+          const saved = this.getScalar('_');
+          this.setScalar('_', this.scalar(n.l));
+          try { return this.match(n.r) ? 1 : ''; } finally { this.setScalar('_', saved); }
+        }
         return this.binop(n.op, this.scalar(n.l), this.scalar(n.r), n);
       case 'call': return this.call(n, 'scalar');
-      case 'usercall': return this.callSub(n, 'scalar');
+      case 'anonsub': return n; // the AST node doubles as the code ref: all variables are global here
+      case 'usercall':
+      case 'callref': return this.callSub(n, 'scalar');
       case 'lslice': { const r = this.list(n); return r[r.length - 1]; }
     }
     throw new PerlError(`unsupported ${n.type}${n.op ? ` "${n.op}"` : ''}${n.sigil ? ` ${n.sigil}` : ''} in scalar context`, n.line ?? this.line);
@@ -801,6 +848,7 @@ class Interp {
         return num(a) / num(b);
       case '%': return mod(a, b, n.line);
       case '<': return num(a) < num(b) ? 1 : '';
+      case '>': return num(a) > num(b) ? 1 : '';
       case '>=': return num(a) >= num(b) ? 1 : '';
       case '<=>': { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? undefined : x < y ? -1 : x > y ? 1 : 0; }
       case 'cmp': { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; }
@@ -810,16 +858,37 @@ class Interp {
     throw new PerlError(`unsupported operator "${op}"`, n.line);
   }
 
+  // Interpolates $vars and \Q..\E in a pattern. A $ before anything but a word character is an anchor.
+  regexSource(src) {
+    if (!/\$\w|\\Q/.test(src)) return src;
+    const vars = s => s.replace(/\$(\w+)/g, (m, name) => str(this.getScalar(name)));
+    return src.replace(/\\Q([\s\S]*?)(?:\\E|$)|\$(\w+)/g, (m, q, name) =>
+      q !== undefined ? vars(q).replace(/[^\w]/g, '\\$&') : str(this.getScalar(name)));
+  }
+
   // Matches against $_; sets $1.. on success only, as Perl does.
   match(n) {
-    const m = toRegExp(n.re, n.flags, n.line).exec(str(this.getScalar('_')));
-    if (m) this.captures = [...m];
+    const m = toRegExp(this.regexSource(n.re), n.flags, n.line).exec(str(this.getScalar('_')));
+    if (m) {
+      this.captures = [...m];
+      const named = new Map();
+      for (const [k, v] of Object.entries(m.groups ?? {})) {
+        const base = k.replace(/__\d+$/, '');
+        if (v !== undefined && !named.has(base)) named.set(base, v);
+      }
+      this.hashes.set('+', named);
+    }
     return m;
   }
 
   // split /PAT/, EXPR: captures are kept, trailing empty fields go, and an empty match splits between characters.
   splitOn(n) {
     const [pat, subject] = n.args;
+    if (pat.type === 'str' && pat.value === ' ') { // awk mode
+      const f = str(subject ? this.scalar(subject) : this.getScalar('_')).replace(/^\s+/, '').split(/\s+/);
+      while (f.length && f[f.length - 1] === '') f.pop();
+      return f;
+    }
     if (pat.type !== 'match') throw new PerlError('unsupported split pattern', n.line);
     const rx = new RegExp(toRegExp(pat.re, pat.flags, n.line).source, pat.flags + 'g');
     const target = str(subject ? this.scalar(subject) : this.getScalar('_'));
@@ -855,7 +924,7 @@ class Interp {
   }
 
   subst(n) {
-    const re = toRegExp(n.re, n.flags.replace(/[gr]/g, ''), n.line);
+    const re = toRegExp(this.regexSource(n.re), n.flags.replace(/[gr]/g, ''), n.line);
     const global = n.flags.includes('g');
     const rx = new RegExp(re.source, re.flags + (global ? 'g' : ''));
     const target = str(this.getScalar('_'));
@@ -909,9 +978,7 @@ class Interp {
     let target = n.target;
     if (target.type === 'my') { this.declare(target); target = target.target; }
     if (target.type === 'var' && target.sigil === '%') {
-      const h = this.hash(target.name);
-      h.clear();
-      for (let i = 0; i < values.length; i += 2) h.set(str(values[i]), values[i + 1]);
+      this.setHash(target.name, values);
       return { count: values.length, assigned: values.slice() };
     }
     if (target.type === 'var') { this.setArray(target.name, values); return { count: values.length, assigned: values.slice() }; }
@@ -919,6 +986,7 @@ class Interp {
     let i = 0;
     for (const t of target.type === 'paren' ? [target.e] : target.items) {
       if (t.type === 'var' && t.sigil === '@') { this.setArray(t.name, values.slice(i)); assigned.push(...values.slice(i)); i = values.length; }
+      else if (t.type === 'var' && t.sigil === '%') { this.setHash(t.name, values.slice(i)); assigned.push(...values.slice(i)); i = values.length; }
       else { const lv = this.lvalue(t); lv.set(values[i++]); assigned.push(lv.get()); }
     }
     return { count: values.length, assigned };
@@ -932,7 +1000,7 @@ class Interp {
 
   // Signature parameters are globals here, saved and restored around the call so recursion works.
   callSub(n, ctx) {
-    const sub = this.subs.get(n.name);
+    const sub = n.type === 'callref' ? this.scalar(n.f) : this.subs.get(n.name);
     if (!sub) throw new PerlError(`Undefined subroutine &main::${n.name} called`, n.line);
     const args = n.args.flatMap(a => this.list(a));
     const saved = sub.params.map(p => this.scalars.get(p));
@@ -968,6 +1036,7 @@ class Interp {
         if (t?.type !== 'helem') throw new PerlError('unsupported exists target', n.line);
         return this.hash(t.name).has(str(this.scalar(t.key))) ? 1 : '';
       }
+      case 'caller': return undefined; // only the main program runs, so never called from anywhere
       case 'abs': return Math.abs(num(arg()));
       case 'min': { // List::Util::min returns the smallest element itself, not its number
         const items = n.args.flatMap(a => this.list(a));
@@ -990,7 +1059,19 @@ class Interp {
         const [sep, ...rest] = n.args.flatMap(a => this.list(a));
         return rest.map(str).join(str(sep));
       }
-      case 'shift': return this.array('_').shift();
+      case 'sum0': return n.args.flatMap(a => this.list(a)).reduce((s, v) => s + num(v), 0);
+      case 'sprintf': {
+        const [fmt, ...rest] = n.args.flatMap(a => this.list(a));
+        let i = 0;
+        return str(fmt).replace(/%([%dsox])/g, (m, c) => {
+          if (c === '%') return '%';
+          const v = rest[i++];
+          if (c === 's') return str(v);
+          const k = Math.trunc(num(v));
+          return c === 'd' ? String(k) : k.toString(c === 'o' ? 8 : 16);
+        });
+      }
+      case 'shift': return this.array(n.args[0]?.name ?? '_').shift();
       case 'keys': {
         const t = n.args[0];
         if (t?.type !== 'var' || t.sigil !== '%') throw new PerlError('unsupported keys target', n.line);
@@ -1032,11 +1113,11 @@ class Interp {
         return items;
       }
       case 'map': {
-        if (!n.cmp) throw new PerlError('unsupported map without a block', n.line);
-        const items = n.args.flatMap(a => this.list(a));
+        const [fn, ...rest] = n.cmp ? [null, ...n.args] : n.args; // map EXPR, LIST
+        const items = rest.flatMap(a => this.list(a));
         const saved = this.scalars.get('_');
         const out = [];
-        for (const v of items) { this.setScalar('_', v); out.push(...this.blockValue(n.cmp, true)); }
+        for (const v of items) { this.setScalar('_', v); out.push(...(fn ? this.list(fn) : this.blockValue(n.cmp, true))); }
         this.scalars.set('_', saved);
         return ctx === 'list' ? out : out.length;
       }

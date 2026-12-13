@@ -8,7 +8,7 @@ do File::Spec->rel2abs($solver);
 die $@ if $@;
 
 # run ops (triplets from parse_op) from a display of 0; return the final display
-sub run { my $v = '0'; $v = step($v, @$_) for @_; $v }
+sub run { my $v = '0'; $v = int step($v, @$_) for @_; $v }
 
 sub prog { run(map parse_op($_), split ' ', shift) }
 
