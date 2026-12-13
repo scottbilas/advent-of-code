@@ -1,9 +1,9 @@
 [
-  {"day": 1, "lang": "pl", "ms": 98, "parts": ["correct", "correct"]},
+  {"day": 1, "lang": "pl", "ms": 104, "parts": ["correct", "correct"]},
   {"day": 2, "lang": "pl", "ms": 88, "parts": ["correct", "correct"]},
-  {"day": 3, "lang": "pl", "ms": 1100, "parts": ["correct", "correct"]},
-  {"day": 4, "lang": "pl", "ms": 464, "parts": ["correct", "correct"]},
-  {"day": 5, "lang": null, "ms": null, "parts": ["missing", "missing"]},
+  {"day": 3, "lang": "pl", "ms": 929, "parts": ["correct", "correct"]},
+  {"day": 4, "lang": "pl", "ms": 375, "parts": ["correct", "correct"]},
+  {"day": 5, "lang": "pl", "ms": 212, "parts": ["correct", "correct"]},
   {"day": 6, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 7, "lang": null, "ms": null, "parts": ["missing", "missing"]},
   {"day": 8, "lang": null, "ms": null, "parts": ["missing", "missing"]},

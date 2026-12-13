@@ -48,6 +48,6 @@ window.AOC_DATA = [
       "source": "use feature ':5.36';\n\n# one bracketed token, e.g. [*11] -> ['*', 11, undef]\nsub parse_op ($t) {\n    $t =~ s/^\\[|\\]$//g;\n    $t =~ m{(?<op>oct|bksp|[*/])?(?<a>\\d*)((?<op>->)(?<b>\\d+))?};\n    [$+{op} // '', $+{a}, $+{b}]\n}\n\nsub step ($v, $k, $x, $y) {\n    return \"$v$x\" if $k eq '';\n    return $v * $x if $k eq '*';\n    return $v / $x if $k eq '/';\n    return $v =~ s/\\Q$x\\E/$y/gr if $k eq '->';\n    return sprintf '%o', $v if $k eq 'oct';\n    $v =~ s/.\\z//r\n}\n\n# breadth-first from 0 over the ops; a value is visited once; stop($depth, $value) true skips it\nsub solve ($ops, $stop) {\n    my ($sum, @todo, %seen) = (0, [0, 0]);\n    while (@todo) {\n        my ($v, $d) = @{shift @todo};\n        for (@$ops) {\n            my $n = int step($v, @$_);\n            next if $seen{$n} || $stop->($d + 1, $n);\n            $seen{$n} = 1;\n            $sum += $n;\n            push @todo, [$n, $d + 1];\n        }\n    }\n    $sum\n}\n\nunless (caller) {\n    my @ops = map parse_op($_), split ' ', <>;\n    print \"1: \", solve(\\@ops, sub { $_[0] > 3 }), \"\\n\";\n    print \"2: \", solve(\\@ops, sub { $_[1] > 9999 }), \"\\n\";\n}\n",
       "title": "Rhythmic Factory",
       "year": 2026,
-      "viz": false
+      "viz": true
    }
 ];

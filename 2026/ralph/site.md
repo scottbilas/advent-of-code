@@ -9,7 +9,7 @@ Each pass:
 2. Take the lowest promoted day (`tests/dayN.checks.txt`) that has no `web/viz/dayN.js` and whose `uv run tools/test.py N` is green (a red one waits for the Runtime loop: skip it).
 3. If there's no such day, run the full regression once, `uv run tools/webcheck.py` with no days. Fix any page error it reports in `web/`, as one pass. If it's clean, reply `DONE` alone on the last line and stop.
 4. Read that day's puzzle (`aoc/dayN.puzzle.md`) and solution (`aoc/dayN.solver.pl`). Design a visualization of **the puzzle's scene**: the things it describes (robot, field, map, machine) doing what it says they do, in its own terms, so a reader of the puzzle recognizes it at a glance. Not a diagram of the code's data structures or shortcuts. Drive it with `watch` on the solution's own variable names (`$x`, `@x`). Copy the structure of `ralph/example-viz.js` or an existing `web/viz/*.js`.
-5. Make it look good: use the theme's CSS variables, work in light and dark mode and at phone width, and use no outside dependencies. It must play to the end within 30 seconds at full speed, even on the real input.
+5. Make it look good: use the theme's CSS variables, work in light and dark mode and at phone width, and use no outside dependencies beyond the ones `RULES.md` allows (three.js in `web/vendor/`, for 3D). It must play to the end within 30 seconds at full speed, even on the real input.
 6. Run `uv run tools/bake_site.py`, then `uv run tools/webcheck.py N`. Look at the screenshot it saves (open the PNG with Read) and judge it honestly. Iterate until it's both clear and good-looking.
 7. Reply with a first line that works as a commit subject (under 60 characters, e.g. `day 3 viz: the grid filling in`).
 
