@@ -133,6 +133,7 @@ Advent of Code asks people not to republish its puzzle text or inputs, and the r
 - **No server:** opening `web/index.html` from disk works. `uv run tools/bake_site.py` bakes every promoted day's solution, input, checks and rewritten puzzle into `web/data.js` (input and checks still encoded), and `test` fails if that file is stale. Running it is part of promotion.
 - **No outside dependencies** (no CDNs, no npm). It has to work offline. Two exceptions: web fonts, because they fall back gracefully, and three.js for 3D visualizations, as a copy committed under `web/vendor/` and left as downloaded.
 - Each visualization is a separate per-day JS file that uses the interpreter's taps. Solutions stay untouched and look the same as they do natively.
+- A change to how the site behaves in general applies to every day, so it goes in the shared code, not in one day's visualization.
 - A visualization watches the solution's own variable names, so it gets written after promotion, and revisited if I optimize the solution.
 - **Hosting:** GitHub Pages, at `https://scottbilas.github.io/advent-of-code/`. `.github/workflows/pages-2026.yml` publishes `web/` and `runtime/perl.js` on every push to `dev` that touches them. The site appears once a promotion is pushed, even if the runtime hasn't caught up yet.
 
