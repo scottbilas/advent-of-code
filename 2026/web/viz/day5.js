@@ -96,9 +96,6 @@ function day5Scene(canvas) {
       if (col) text(String(i), s.col.muted, at(i), -59, 36);
       if (row) text(i * G < 1000 ? String(i * G) : `${i * G / 1000}k`, s.col.muted, -61, at(i), 36);
     }
-    text('0', s.col.muted, -57, -57, 36);
-    text('+1', s.col.muted, 58, -52, 36);
-    text(`+${G}`, s.col.muted, -52, 58, 36);
 
     beam = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 14, 0)]), new T.LineBasicMaterial({ transparent: true, depthTest: false }));
     world.add(beam);
@@ -360,7 +357,7 @@ function day5Scene(canvas) {
       const micro = 36 + 74 + 14 + Math.ceil(ops.length / cols) * (BH + GAP);
       side = wide ? Math.min(W - mw - 20, 460) : W;
       gx = wide ? W - side : 0;
-      gy = wide ? 36 : micro + 28;
+      gy = wide ? 4 : micro + 8;
       H = wide ? Math.max(micro, gy + side + 4) : gy + side + LEGEND;
       // beside the grid's bottom edge, or under it when stacked
       lx = wide ? 0 : gx;
@@ -376,14 +373,14 @@ function day5Scene(canvas) {
 
     // what's been discovered after `count` steps of a part (rebuilt on seeks backwards)
     const depth = new Uint8Array(GRID * GRID), hits = new Uint16Array(GRID * GRID), par = new Int32Array(GRID * GRID);
-    let sPhase = -1, sCount = 0, big = 0, maxD = 1, gen = 0;
+    let sPhase = -1, sCount = 0, maxD = 1, gen = 0;
     const setState = (phase, count) => {
-      if (phase !== sPhase || count < sCount) { gen++; depth.fill(0); hits.fill(0); sPhase = phase; sCount = 0; big = 0; maxD = 1; }
+      if (phase !== sPhase || count < sCount) { gen++; depth.fill(0); hits.fill(0); sPhase = phase; sCount = 0; maxD = 1; }
       const P = parts[phase];
       for (; sCount < count; sCount++) {
         const n = Number(P.n[sCount]);
         if (P.hit[sCount]) { if (n < GRID * GRID) hits[n]++; continue; }
-        if (n < GRID * GRID) { depth[n] = Math.min(255, P.d[sCount]); par[n] = Number(P.src[sCount]); } else big++;
+        if (n < GRID * GRID) { depth[n] = Math.min(255, P.d[sCount]); par[n] = Number(P.src[sCount]); }
         if (P.d[sCount] > maxD) maxD = P.d[sCount];
       }
     };
@@ -539,7 +536,6 @@ function day5Scene(canvas) {
         ctx.globalAlpha = 1;
       }
       ctx.textAlign = 'left'; ctx.font = mono(11); ctx.fillStyle = col.muted;
-      ctx.fillText(`values 0–${fmt(G * G - 1)}, ${flat ? 'left to right' : 'drag to rotate'}${big ? ` · ${fmt(big)} more above` : ''}`, gx, gy - 8);
       if (!flat && window.THREE) {
         if (!scene3d) {
           try { scene3d = day5Scene(glCanvas); scene3d.size(side); }
@@ -550,7 +546,7 @@ function day5Scene(canvas) {
       }
 
       onPos(g - from + 1, to - from);
-      const line = live ? P.line[li] : 0;
+      const line = P.line[li];
       if (line !== lastLine) { onLine(line); lastLine = line; }
     };
 
