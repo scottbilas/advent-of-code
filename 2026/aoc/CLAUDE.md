@@ -51,7 +51,7 @@ If a tool or rule blocks a read, don't look for another way in. Tell the user wh
 
 ## Solution contract
 
-- One file, `dayN.solver.pl`, no modules of our own. Core modules (`List::Util` and the like) only when they really help.
+- One file, `dayN.solver.pl`, no modules of our own. Core modules (`List::Util` and the like) are fine where they save writing something yourself; don't overuse them.
 - First line: `use feature ':5.36';`. No `strict`, no `warnings`.
 - Read input from `<>`, so a file argument and stdin both work.
 - Print one line per part: `1: <answer>` and `2: <answer>`.
@@ -62,7 +62,7 @@ If a tool or rule blocks a read, don't look for another way in. Tell the user wh
 
 Write in this style from the first draft. Don't write ordinary, careful Perl and wait to be told.
 
-- No `my`, `our` or `local` unless scoping really matters (recursion, closures). Globals are fine; it's a 30-line script.
+- Globals are fine. Prefer code that would be easy to make parallel later (independent pieces of work don't share state), but the first version is still as simple as possible: build nothing for parallelism.
 - Lean on implicit forms: `$_`, `@_`, `<>`, `$.`, `map`/`grep` blocks, statement modifiers, `//=`, `||=`, `<=>`, `x`, `..`, regexes.
 - Use the short built-in form over the long one: `split //` over a loop, `chomp(@l = <>)` over a read loop.
 - Lines are at most 100 characters. Implicit and compact doesn't mean a one-liner that runs offscreen: break it up.
@@ -71,14 +71,13 @@ Write in this style from the first draft. Don't write ordinary, careful Perl and
 Too tame, and what we want instead:
 
 ```perl
-my (@a, @b);                          # no
-while (my $line = <>) {
+while ($line = <>) {                  # no
     chomp $line;
-    my ($x, $y) = split /\s+/, $line;
+    ($x, $y) = split /\s+/, $line;
     push @a, $x; push @b, $y;
 }
-my $total = 0;
-for my $i (0 .. $#a) { $total += $a[$i] * $b[$i] }
+$total = 0;
+for $i (0 .. $#a) { $total += $a[$i] * $b[$i] }
 print "1: $total\n";
 
 ($a[$.], $b[$.]) = split while <>;    # yes

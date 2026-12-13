@@ -87,7 +87,7 @@ Advent of Code asks people not to republish its puzzle text or inputs, and the r
 
 ## Solution contract
 
-- File: `2026/aoc/dayN.solver.pl`. A single file with no modules of our own. Core modules (`List::Util` and the like) only when needed. Every core module used is one more thing the runtime has to implement.
+- File: `2026/aoc/dayN.solver.pl`. A single file with no modules of our own. Core modules (`List::Util` and the like) are fine where they save writing something ourselves, without overusing them: each one is one more thing the runtime has to implement.
 - Invocation: `perl aoc/dayN.solver.pl [file]`. Reads from `<>`, so a file argument or stdin both work.
 - Output: one line per part, `1: <answer>` and `2: <answer>`. Part 2 may be missing while it isn't written yet. Debug output goes to stderr.
 - Inputs are perfect: solutions have no guards, validation or fallbacks for empty, missing or malformed data (no `$sum + 0` in case nothing was added). `check` and `test` call a blank answer out.
@@ -97,19 +97,18 @@ Advent of Code asks people not to republish its puzzle text or inputs, and the r
 
 - Header: `use feature ':5.36';`. That gives `say`, signatures and postfix deref **without** strict or warnings. No type checks, no optional safety features.
 - Lean toward line noise. Prefer implicit forms: `$_`, `@_`, `<>`, `$.`, `map`/`grep` blocks, statement modifiers, `//=`, `||=`, `<=>`, `x`, `..`, regexes. Use the short built-in form over the long one (`split //` over a loop, `chomp(@l = <>)` over a read loop).
-- No `my`, `our` or `local` unless scoping actually matters (recursion, closures). Globals are fine; it's a 30-line script.
+- Globals are fine. Prefer code that would be easy to make parallel later (independent pieces of work don't share state), but the Solver's first version is still as simple as possible: nothing is built for parallelism.
 - Readability isn't a goal. Don't make code hard to read on purpose, but never pass up a Perl idiom because it's harder to read.
 - Too tame, and what we want instead:
 
   ```perl
-  my (@a, @b);                          # no
-  while (my $line = <>) {
+  while ($line = <>) {                  # no
       chomp $line;
-      my ($x, $y) = split /\s+/, $line;
+      ($x, $y) = split /\s+/, $line;
       push @a, $x; push @b, $y;
   }
-  my $total = 0;
-  for my $i (0 .. $#a) { $total += $a[$i] * $b[$i] }
+  $total = 0;
+  for $i (0 .. $#a) { $total += $a[$i] * $b[$i] }
   print "1: $total\n";
 
   ($a[$.], $b[$.]) = split while <>;    # yes

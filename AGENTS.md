@@ -9,6 +9,7 @@ Advent of Code solutions, one folder per year, in several languages. `TESTING.md
 - Generated `*.gen.cs` files come from their `.tt` template: edit the template and regenerate with `t4 <name>.tt` (`dotnet tool install -g dotnet-t4`), never the output.
 - Comments only for surprising things and motivations. Never restate the code.
 - Remove dead code and leftovers when the design changes.
+- A day's original solution always keeps its own commit. The optimized form is a separate commit, ahead of any visualization. Cleaning up history keeps them apart.
 - A test that fails because of its solver is a strict expected failure with the reason. Slow ones are skipped unless `AOC_SLOW=1`.
 - **Session titles.** Set or change a session's title only with the `chat-title` skill (`.claude/skills/chat-title/`), whoever asks for it. Its `markers.md` defines the trait markers around the title (e.g. `↳ ✓ Worktree rules`).
 - A year folder with its own `RULES.md` (2026 on) follows it where it differs from this file.

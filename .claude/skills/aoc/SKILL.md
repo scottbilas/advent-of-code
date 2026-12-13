@@ -113,7 +113,7 @@ Don't show the user `aoc/dayN.puzzle.md` or ask about it: commit it with the day
 2. `uv run ralph/loop.py runtime` — until `DONE`. It commits each pass.
 3. `uv run ralph/loop.py site` — builds the day's visualization.
 4. `uv run tools/test.py` and `uv run tools/webcheck.py` must be all green.
-5. Ask the Orchestrator to `land <year>-loops-dayN`. The site goes live at the next push.
+5. Ask the Orchestrator to `land <year>-loops-dayN`. The site goes live at the next push. Then always open the landed site in the user's own default browser for them to preview, at the new day: the main checkout's `<year>/web/index.html` (not the built-in browser pane). If you've already opened it, don't open another tab: ask them to refresh.
 6. Your last task, back in the main checkout on `dev`: `uv run tools/test.py --all` from `<year>/`, then `python update_results.py <year>` from the repo root, for fresh timings and a redrawn README grid and `results.svg` (the day shows as passing in the JS runtime too). Leave out any day that isn't promoted: if another session's unpromoted solver makes the run mark it "in progress", put its `<year>/results.json` entry back as committed and redraw with `python update_results.py --readme`. Commit "<year> results: re-time days 1-N" with only `<year>/results.json`, `<year>/web/results.js`, `README.md`, `results.svg` and `results/`. The user wants this commit even when only the timings changed, so `AGENTS.md`'s rule against timing-only churn doesn't apply here.
 
 Report each loop's pass lines as they finish. If a loop stops early (stuck, or edited a path it may not), stop and show the user why.
