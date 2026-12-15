@@ -1,6 +1,7 @@
 // The obscured airfield. The lights start out lost in the fog. Part 1 finds them in the order the
-// solution does, along one edge and then row by row, each flying into place and joining its wires,
-// until the grid is whole and the light at its center lights up. Part 2 pins light 1 to its
+// solution does: a walk along one edge from a corner, then row by row from the lights above, until
+// the light at the grid's center lights up. The first steps and the boundaries play slowly and up
+// close, with each neighbor marked by why the solution takes it or not; the rest speeds up. Part 2 pins light 1 to its
 // coordinates and flips and turns the whole grid through the orientations, until lights 2 and 3
 // land on theirs too, then reads off where the last light is.
 // Watches the first corner (@row), each light found ($next), the coordinates (@coords) and the
@@ -29,13 +30,15 @@
     if (!n) { root.textContent = 'nothing to show'; return { stop() {}, play() {}, seek() {} }; }
     const rows = Math.ceil(n / width), cx = (width - 1) / 2, cy = (rows - 1) / 2;
     const index = new Map(order.map((id, k) => [id, k]));
-    const wires = [];
+    const wires = [], links = order.map(() => []);
     for (const text of String(input).split('\n')) {
       const m = /^(\w+)-(.+)$/.exec(text.trim());
       if (!m) continue;
       for (const to of m[2].split(',')) {
         const a = index.get(m[1]), b = index.get(to);
-        if (a != null && b != null) wires.push(Math.min(a, b), Math.max(a, b));
+        if (a == null || b == null) continue;
+        wires.push(Math.min(a, b), Math.max(a, b));
+        links[a].push(b); links[b].push(a);
       }
     }
     const fog = order.map((_, k) => {
@@ -43,7 +46,57 @@
       return [h(12.9898), h(78.233), h(39.425) * 6.28];
     });
 
-    const FIND = 520, FLY = 45, CENTER = 130, TURN = 75, READ = 160;
+    const slowFor = k => {
+      if (k < width) return k === width - 1 ? 60 : k <= 4 ? 38 : 0;
+      const r = Math.floor(k / width), c = k % width;
+      if (k === n - 1) return 50;
+      if (r === 1) return c === width - 1 ? 50 : c < 3 ? 33 : 0;
+      return r === 2 && c === 0 ? 38 : 0;
+    };
+    const ends = new Float64Array(n), slow = new Uint8Array(n);
+    {
+      const weight = k => k < width ? 1 : 1 / (1 + (k - width) / width);
+      const sum = [0, 0];
+      for (let k = 1; k < n; k++) if (!slowFor(k)) sum[+(k >= width)] += weight(k);
+      const budget = [170, 420];
+      ends[0] = 45;
+      for (let k = 1; k < n; k++) {
+        const d = slowFor(k), g = +(k >= width);
+        slow[k] = d > 0;
+        ends[k] = ends[k - 1] + (d || budget[g] * weight(k) / sum[g]);
+      }
+      // the player only counts whole steps as reaching the end
+      ends[n - 1] = Math.round(ends[n - 1]);
+    }
+    const lands = k => !k || slow[k] ? (ends[k] - (k ? ends[k - 1] : 0)) * 0.27 : 25;
+    const stepAt = t => {
+      let lo = 0, hi = n - 1;
+      while (lo < hi) { const m = lo + hi >> 1; if (ends[m] > t) hi = m; else lo = m + 1; }
+      return lo;
+    };
+    // where the camera wants to be, by time: close in on each slow step, the whole field otherwise
+    const whole = [cx, cy, Math.max(width, rows)];
+    const close = k => {
+      const span = Math.min(whole[2], 6.5), pad = span / 2 - 1.3;
+      const at = (v, max) => Math.max(Math.min(pad, max / 2), Math.min(max - Math.min(pad, max / 2), v));
+      return [at(k % width, width - 1), at(Math.floor(k / width), rows - 1), span];
+    };
+    const shots = [{ t: 0, cam: close(0) }];
+    for (let k = 1; k < n; k++) {
+      if (slow[k]) shots.push({ t: ends[k - 1], cam: close(k) });
+      else if (slow[k - 1] || k === 1) shots.push({ t: ends[k - 1], cam: whole });
+    }
+    shots.push({ t: ends[n - 1], cam: whole });
+    const camera = t => {
+      let j = shots.length - 1;
+      while (j > 0 && shots[j].t > t) j--;
+      if (!j) return shots[0].cam;
+      const room = (shots[j + 1]?.t ?? Infinity) - shots[j].t;
+      const e = ease((t - shots[j].t) / Math.min(20, room));
+      return shots[j].cam.map((v, q) => shots[j - 1].cam[q] + (v - shots[j - 1].cam[q]) * e);
+    };
+
+    const FIND = ends[n - 1], CENTER = 130, TURN = 75, READ = 160;
     const n1 = FIND + CENTER, tries = (fit ?? 0) + 1, n2 = tries * TURN + READ, total = n1 + n2;
     const [from, to] = part === 1 ? [0, n1] : part === 2 ? [n1, total] : [0, total];
 
@@ -59,6 +112,7 @@
       W = Math.min(620, root.clientWidth - 32 || 620);
       side = W;
       canvas.width = W * dpr; canvas.height = (HEAD + side) * dpr;
+      canvas.style.width = W + 'px';
       canvas.style.height = HEAD + side + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
@@ -110,7 +164,8 @@
       ground.addColorStop(1, dark ? '#080c15' : '#cfd7e3');
       ctx.fillStyle = ground; ctx.fill(); ctx.clip();
 
-      const step = side * 0.68 / Math.max(width - 1, rows - 1, 1);
+      const [camX, camY, span] = second ? whole : camera(t);
+      const step = side * 0.68 / Math.max(span - 1, 1);
       const mx = W / 2, my = HEAD + side / 2;
       let A = [1, 0, 0, 1], trying = 0, settled = 0, read = 0;
       if (second) {
@@ -128,12 +183,14 @@
         }
       }
 
-      const found = second ? n : Math.min(n, t / (FIND - FLY) * n);
+      const cur = second ? n : t >= FIND ? n : stepAt(t);
+      let found = cur;
+      while (found < n && t > ends[found] - lands(found)) found++;
       const drift = now / 1400;
       for (let k = 0; k < n; k++) {
-        const dx = (k % width - cx) * step, dy = (Math.floor(k / width) - cy) * step;
-        const gx = mx + A[0] * dx + A[1] * dy, gy = my + A[2] * dx + A[3] * dy;
-        const e = second ? 1 : ease((t - k / n * (FIND - FLY)) / FLY);
+        const gx0 = (k % width - camX) * step, gy0 = (Math.floor(k / width) - camY) * step;
+        const gx = mx + A[0] * gx0 + A[1] * gy0, gy = my + A[2] * gx0 + A[3] * gy0;
+        const e = second || k < cur ? 1 : k < found ? ease((t - ends[k] + lands(k)) / lands(k)) : 0;
         landed[k] = e === 1;
         if (e === 1) { sx[k] = gx; sy[k] = gy; continue; }
         const [u, v, ph] = fog[k];
@@ -190,7 +247,6 @@
       let title, sub, sub2 = '', subColor = col.muted, line;
       if (!second) {
         const show = ease((t - FIND) / (CENTER * 0.45));
-        const count = Math.min(n, Math.ceil(found));
         if (show > 0) {
           const x = sx[centre], y = sy[centre], reach = side * 0.34 * show;
           ctx.strokeStyle = col.a; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
@@ -201,12 +257,88 @@
           ring(x, y, 12 + 40 * (1 - show), col.a);
           tag(`light ${order[centre]}`, x, y + 20, col.a);
           title = `the center light is ${order[centre]}`;
-          sub = `${width} × ${rows} lights`;
-          line = lines[n - 1] + 6;
+          sub = `${width} × ${rows} lights · row ${Math.floor(rows / 2) + 1}, column ${Math.floor(width / 2) + 1}`;
+          line = lines[n - 1] + 7;
         } else {
-          title = 'following the wires';
-          sub = `${count.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} lights placed · ${count <= width ? 'walking the first edge' : `row ${Math.ceil(count / width)} of ${rows}`}`;
-          line = lines[Math.max(0, count - 1)];
+          const k = Math.min(cur, n - 1), t0 = k ? ends[k - 1] : 0;
+          const ph = (t - t0) / (ends[k] - t0);
+          const row = Math.floor(k / width), column = k % width;
+          const at = j => [mx + (j % width - camX) * step, my + (Math.floor(j / width) - camY) * step];
+          const band = (color, alpha) => {
+            const [x, y] = at(row * width), pad = step * 0.42;
+            ctx.beginPath(); ctx.roundRect(x - pad, y - pad, (width - 1) * step + 2 * pad, 2 * pad, Math.min(10, pad));
+            ctx.fillStyle = ctx.strokeStyle = color;
+            ctx.globalAlpha = alpha; ctx.fill();
+            ctx.globalAlpha = Math.min(1, alpha * 5); ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.globalAlpha = 1;
+          };
+          const rowDone = column === width - 1 && ph > 0.73;
+          if (k) band(rowDone ? good : col.a, rowDone ? 0.16 : 0.06);
+
+          if (!k) {
+            const [x, y] = at(0);
+            ring(x, y, 16 + 40 * (1 - ease(ph / 0.7)), col.a);
+            if (ph > 0.4) tag(`${links[0].length} links: a corner`, x, y + 26, col.a);
+            title = 'find a corner to start from';
+            sub = 'only a corner light has exactly 2 wires';
+            line = 16;
+          } else if (slow[k]) {
+            const walking = k < width, from = walking ? k - 1 : k - width;
+            const [fx, fy] = at(from);
+            ring(fx, fy, 15, col.a);
+            const seen = ease((ph - 0.15) / 0.15), judged = ph > 0.42;
+            for (const nb of links[from]) {
+              let mark, color;
+              if (walking) {
+                const deg = links[nb].length;
+                if (nb === k - 2) [mark, color] = ['came from ✗', col.muted];
+                else if (deg > 3) [mark, color] = [`${deg} links ✗`, bad];
+                else if (nb === k) [mark, color] = [`${deg} links ✓`, good];
+                else [mark, color] = [`${deg} links, not first`, col.muted];
+              } else {
+                [mark, color] = nb === k ? ['free ✓', good] : ['placed ✗', nb < k ? bad : col.muted];
+              }
+              const [x, y] = at(nb), c = judged ? color : col.a2;
+              ctx.globalAlpha = seen * (ph > 0.73 && nb !== k ? 1 - ease((ph - 0.73) / 0.2) : 1);
+              ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]);
+              ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + (x - fx) * seen, fy + (y - fy) * seen); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.stroke();
+              if (judged) {
+                const alpha = ctx.globalAlpha;
+                ctx.font = mono(11, 600);
+                const w = ctx.measureText(mark).width + 12;
+                ctx.fillStyle = col.panel; ctx.globalAlpha = alpha * 0.92;
+                ctx.beginPath(); ctx.roundRect(x - w / 2, y + 15, w, 20, 6); ctx.fill();
+                ctx.globalAlpha = alpha; ctx.lineWidth = 1.2; ctx.stroke();
+                ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(mark, x, y + 25.5);
+              }
+              ctx.globalAlpha = 1;
+            }
+            if (walking) {
+              const deg = links[k].length, corner = deg === 2;
+              title = `row 1: walking the edge, light ${k + 1} of ${width}`;
+              sub = 'next = a neighbor I didn’t come from, with 3 links or fewer';
+              if (ph > 0.73) {
+                sub2 = corner ? 'until links == 2  →  true: a corner, the row is done' : `until links == 2  →  false: it has ${deg}, keep walking`;
+                subColor = corner ? good : col.muted;
+              }
+              line = ph > 0.73 ? (corner && ph > 0.88 ? 21 : 20) : 18;
+            } else {
+              title = `row ${row + 1} of ${rows}: light ${column + 1} of ${width}`;
+              sub = 'next = the neighbor of the light above that isn’t placed yet';
+              if (rowDone) {
+                sub2 = k === n - 1 ? `end of row ${row + 1}, the last one: the grid is done` : `end of row ${row + 1}  →  on to row ${row + 2}`;
+                subColor = good;
+              } else if (!column) sub2 = 'left edge: start again from the first light above';
+              line = rowDone ? 29 : ph > 0.73 ? 27 : 26;
+            }
+          } else {
+            title = k < width ? `row 1: walking the edge, light ${k + 1} of ${width}` : `row ${row + 1} of ${rows}: light ${column + 1} of ${width}`;
+            sub = k < width ? 'same test at every light, until one has only 2 links' : 'same rule for every light: the unplaced neighbor of the one above';
+            line = lines[k];
+          }
         }
       } else if (fit == null || special.includes(undefined)) {
         title = 'the grid'; sub = ''; line = lines[n - 1];
