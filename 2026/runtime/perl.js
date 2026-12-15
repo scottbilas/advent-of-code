@@ -121,6 +121,11 @@ function lex(src) {
         push('subst', pat, { repl, flags: flags() });
         continue;
       }
+      if (word === 'qw' && /[^\w\s,;=)}]/.test(src[i] ?? '')) {
+        push('qw', delimited().split(/\s+/).filter(Boolean));
+        expectTerm = false;
+        continue;
+      }
       push('ident', word);
       expectTerm = true; // named operators take a term next ("say /x/" vs "$a / $b")
       continue;
@@ -168,14 +173,14 @@ const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '.=', '%=', 'x=', '**=', '|
 const NAMED_UNARY_BP = 141, UNARY_BP = 190, LIST_OP_BP = 31;
 const WORD_OPS = new Set(['or', 'xor', 'and', 'not', 'eq', 'ne', 'cmp', 'lt', 'gt', 'le', 'ge', 'x']);
 const opText = t => (t.type === 'op' || (t.type === 'ident' && WORD_OPS.has(t.value))) ? t.value : null;
-const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists', 'caller']);
+const NAMED_UNARY = new Set(['int', 'abs', 'defined', 'delete', 'exists', 'caller', 'scalar']);
 const LAST = Symbol('last'); // thrown by `last`, caught by the innermost loop
 class Return { constructor(value) { this.value = value; } } // thrown by `return`, caught by callSub
 const NEXT = Symbol('next'); // thrown by `next`: ends this pass of the innermost loop
 const LIST_OPS = new Set(['say', 'print', 'push', 'sort', 'map', 'grep', 'split', 'chomp', 'keys', 'min', 'shift', 'join', 'sprintf', 'sum0']);
 
 function parse(src) {
-  const toks = lex(src);
+  let toks = lex(src);
   let p = 0;
   const constants = new Map();
   const peek = () => toks[p];
@@ -362,18 +367,24 @@ function parse(src) {
       if (peek().type === 'ident' && toks[p + 1].type === 'op' && toks[p + 1].value === '}') key = { type: 'str', value: next().value };
       else key = expr(0);
       expect('}');
-      return { type: 'helem', name: t.value, key, line: t.line };
+      return subscripts({ type: 'helem', name: t.value, key, line: t.line });
     }
     return { type: 'var', sigil: t.sigil, name: t.value, line: t.line };
   }
 
-  // $a[0][1] is $a[0]->[1]: each further [ indexes the array the element before it holds.
+  // $a[0][1] is $a[0]->[1] and $h{a}{b} is $h{a}->{b}: each further subscript goes into the
+  // array or hash the element before it holds.
   function subscripts(n) {
-    while (isOp('[') && !peek().space) {
-      next();
-      const index = expr(0);
-      expect(']');
-      n = { type: 'relem', base: n, index, line: n.line };
+    while ((isOp('[') || isOp('{')) && !peek().space) {
+      if (next().value === '[') {
+        const index = expr(0);
+        expect(']');
+        n = { type: 'relem', base: n, index, line: n.line };
+      } else {
+        const key = peek().type === 'ident' && isOp('}', toks[p + 1]) ? { type: 'str', value: next().value } : expr(0);
+        expect('}');
+        n = { type: 'hrelem', base: n, key, line: n.line };
+      }
     }
     return n;
   }
@@ -385,11 +396,23 @@ function parse(src) {
       case 'str': return t.interp ? interpolate(t.value, t.line) : { type: 'str', value: t.value.replace(/\\([\\'])/g, '$1') };
       case 'var': return variable(t);
       case 'cast': {
-        if (isOp('{')) { next(); const e = expr(0); expect('}'); return { type: 'deref', sigil: t.value, e, line: t.line }; }
+        if (isOp('{')) {
+          next();
+          const e = expr(0);
+          expect('}');
+          if (t.value === '@' && isOp('{') && !peek().space) {
+            next();
+            const keys = expr(0);
+            expect('}');
+            return { type: 'hslice', e, keys, line: t.line };
+          }
+          return { type: 'deref', sigil: t.value, e, line: t.line };
+        }
         const v = next();
         if (v.type !== 'var' || v.sigil !== '$') unsupported(`${t.value} of ${v.type}`, v);
         return { type: 'deref', sigil: t.value, e: { type: 'var', sigil: '$', name: v.value, line: v.line }, line: t.line };
       }
+      case 'qw': return { type: 'list', items: t.value.map(value => ({ type: 'str', value })) };
       case 'regex': return { type: 'match', re: t.value, flags: t.flags, line: t.line };
       case 'subst': return { type: 'subst', re: t.value, repl: interpolate(t.repl, t.line), flags: t.flags, line: t.line };
       case 'readline':
@@ -454,7 +477,7 @@ function parse(src) {
     if (LIST_OPS.has(name)) {
       const parens = isOp('(') && next();
       let cmp = null;
-      if ((name === 'sort' || name === 'map') && isOp('{')) cmp = block();
+      if ((name === 'sort' || name === 'map' || name === 'grep') && isOp('{')) cmp = block();
       let args = [];
       if (parens) { if (!isOp(')')) args = asList(expr(0)).items; expect(')'); }
       else if (!endOfList()) args = asList(expr(LIST_OP_BP)).items;
@@ -467,6 +490,13 @@ function parse(src) {
       return { type: 'usercall', name, args, line: t.line };
     }
     unsupported(`function or bareword "${name}"`, t);
+  }
+
+  function subExpr(code, line) {
+    const saved = [toks, p];
+    toks = lex(code).map(t => ({ ...t, line }));
+    p = 0;
+    try { return prefix(); } finally { [toks, p] = saved; }
   }
 
   // "1: $x\n" -> concatenation of literal and variable parts.
@@ -482,9 +512,24 @@ function parse(src) {
         m.lastIndex = i + 1;
         const r = m.exec(s);
         if (r) {
-          const after = i + 1 + r[0].length;
-          if (s[after] === '[' || s[after] === '{' || s.startsWith('->', after))
-            throw new PerlError('unsupported interpolation of subscripts', line);
+          let after = i + 1 + r[0].length;
+          if (s.startsWith('->', after)) throw new PerlError('unsupported interpolation of ->', line);
+          if (s[after] === '[' || s[after] === '{') {
+            while (s[after] === '[' || s[after] === '{') {
+              let depth = 0;
+              do {
+                if (after >= s.length) throw new PerlError('unterminated subscript in string', line);
+                if (s[after] === '[' || s[after] === '{') depth++;
+                else if (s[after] === ']' || s[after] === '}') depth--;
+                after++;
+              } while (depth);
+            }
+            if (lit) parts.push({ type: 'str', value: lit });
+            lit = '';
+            parts.push(subExpr(s.slice(i, after), line));
+            i = after - 1;
+            continue;
+          }
           if (lit) parts.push({ type: 'str', value: lit });
           lit = '';
           parts.push({ type: 'var', sigil: '$', name: r[1] ?? r[2], line });
@@ -692,18 +737,26 @@ class Interp {
         const a = this.array(n.name);
         let i = Math.trunc(num(this.scalar(n.index)));
         if (i < 0) i += a.length;
-        if (i < 0) throw new PerlError('Modification of non-creatable array value attempted', n.line);
+        if (i < 0) return { get: () => undefined, set: () => { throw new PerlError('Modification of non-creatable array value attempted', n.line); } };
         return { get: () => a[i], set: v => (a[i] = v) };
       }
       case 'helem': {
         const h = this.hash(n.name), k = str(this.scalar(n.key));
         return { get: () => h.get(k), set: v => (h.set(k, v), v) };
       }
+      case 'hrelem': { // a hash reference is the Map itself; an undefined base springs into one
+        const b = this.lvalue(n.base);
+        let h = b.get();
+        if (h === undefined) b.set(h = new Map());
+        if (!(h instanceof Map)) throw new PerlError('Not a HASH reference', n.line);
+        const k = str(this.scalar(n.key));
+        return { get: () => h.get(k), set: v => (h.set(k, v), v) };
+      }
       case 'relem': {
         const a = this.arrayOf(this.scalar(n.base), n.line);
         let i = Math.trunc(num(this.scalar(n.index)));
         if (i < 0) i += a.length;
-        if (i < 0) throw new PerlError('Modification of non-creatable array value attempted', n.line);
+        if (i < 0) return { get: () => undefined, set: () => { throw new PerlError('Modification of non-creatable array value attempted', n.line); } };
         return { get: () => a[i], set: v => (a[i] = v) };
       }
     }
@@ -777,6 +830,7 @@ class Interp {
         break;
       case 'elem':
       case 'helem':
+      case 'hrelem':
       case 'relem': return this.lvalue(n).get();
       case 'paren': return this.scalar(n.e);
       case 'my': this.declare(n); return this.scalar(n.target);
@@ -850,6 +904,11 @@ class Interp {
       case '<': return num(a) < num(b) ? 1 : '';
       case '>': return num(a) > num(b) ? 1 : '';
       case '>=': return num(a) >= num(b) ? 1 : '';
+      case '==': return num(a) === num(b) ? 1 : '';
+      case '<=': return num(a) <= num(b) ? 1 : '';
+      case '&':
+        if (typeof a === 'string' && typeof b === 'string') throw new PerlError('unsupported string "&"', n.line);
+        return Number(BigInt.asUintN(64, BigInt(Math.trunc(num(a)))) & BigInt.asUintN(64, BigInt(Math.trunc(num(b)))));
       case '<=>': { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? undefined : x < y ? -1 : x > y ? 1 : 0; }
       case 'cmp': { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; }
       case 'eq': return str(a) === str(b) ? 1 : '';
@@ -966,7 +1025,7 @@ class Interp {
 
   isListTarget(t) {
     if (t.type === 'my') return this.isListTarget(t.target);
-    return t.type === 'list' || t.type === 'paren' || (t.type === 'var' && (t.sigil === '@' || t.sigil === '%'));
+    return t.type === 'list' || t.type === 'paren' || t.type === 'hslice' || (t.type === 'var' && (t.sigil === '@' || t.sigil === '%'));
   }
 
   // (LIST) = ... and @a = ...; returns the right side's values (in scalar
@@ -982,6 +1041,15 @@ class Interp {
       return { count: values.length, assigned: values.slice() };
     }
     if (target.type === 'var') { this.setArray(target.name, values); return { count: values.length, assigned: values.slice() }; }
+    if (target.type === 'hslice') {
+      const b = this.lvalue(target.e);
+      let h = b.get();
+      if (h === undefined) b.set(h = new Map());
+      if (!(h instanceof Map)) throw new PerlError('Not a HASH reference', target.line);
+      const keys = this.list(target.keys).map(str);
+      keys.forEach((k, i) => h.set(k, values[i]));
+      return { count: values.length, assigned: keys.map(k => h.get(k)) };
+    }
     const assigned = [];
     let i = 0;
     for (const t of target.type === 'paren' ? [target.e] : target.items) {
@@ -1036,6 +1104,7 @@ class Interp {
         if (t?.type !== 'helem') throw new PerlError('unsupported exists target', n.line);
         return this.hash(t.name).has(str(this.scalar(t.key))) ? 1 : '';
       }
+      case 'scalar': return arg();
       case 'caller': return undefined; // only the main program runs, so never called from anywhere
       case 'abs': return Math.abs(num(arg()));
       case 'min': { // List::Util::min returns the smallest element itself, not its number
@@ -1050,8 +1119,14 @@ class Interp {
       }
       case 'push': {
         const [target, ...rest] = n.args;
-        if (!target || target.type !== 'var' || target.sigil !== '@') throw new PerlError('unsupported push target', n.line);
-        const a = this.array(target.name);
+        if (target?.sigil !== '@') throw new PerlError('unsupported push target', n.line);
+        let a;
+        if (target.type === 'var') a = this.array(target.name);
+        else { // push @{EXPR}: an undefined EXPR springs into an array
+          const lv = this.lvalue(target.e);
+          if (lv.get() === undefined) lv.set([]);
+          a = this.arrayOf(lv.get(), n.line);
+        }
         a.push(...rest.flatMap(r => this.list(r)));
         return a.length;
       }
@@ -1121,13 +1196,15 @@ class Interp {
         this.scalars.set('_', saved);
         return ctx === 'list' ? out : out.length;
       }
-      case 'grep': { // EXPR form only: grep EXPR, LIST
-        if (n.cmp) throw new PerlError('unsupported grep block', n.line);
-        const [test, ...rest] = n.args;
+      case 'grep': {
+        const [test, ...rest] = n.cmp ? [null, ...n.args] : n.args; // grep EXPR, LIST
         const items = rest.flatMap(a => this.list(a));
         const saved = this.scalars.get('_');
         const out = [];
-        for (const v of items) { this.setScalar('_', v); if (truthy(this.scalar(test))) out.push(v); }
+        for (const v of items) {
+          this.setScalar('_', v);
+          if (truthy(test ? this.scalar(test) : this.blockValue(n.cmp))) out.push(v);
+        }
         this.scalars.set('_', saved);
         return ctx === 'list' ? out : out.length;
       }
