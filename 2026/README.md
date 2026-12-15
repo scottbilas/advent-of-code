@@ -14,7 +14,7 @@ The rules are in [RULES.md](RULES.md). This file covers the commands.
 | `uv run tools/login.py [--check]` | Host | Opens a browser window; I log in to adventofcode.com and it saves the `session` cookie to `~/.adventofcode.session`. `--check` tests the saved cookie without a browser |
 | `uv run tools/check.py N` | me | Runs `aoc/dayN.solver.pl` (native perl) against `private/dayN.checks`, or against `tests/dayN.checks.txt` once promoted |
 | `uv run tools/check.py N --js` | me | The same, using the JS runtime |
-| `uv run aoc/blind_check.py N` | Solver | The same, but prints only ok/FAIL/error/timeout per block and part, never values; 10s per block (`--timeout`) |
+| `uv run aoc/blind_check.py N` | Solver | The same, but prints only ok/FAIL/error/timeout per block and part, never values, plus the solution's stderr; a block name runs just that one; 10s per block (`--timeout`) |
 | `uv run tools/test.py [--all] [N...]` | cloud | The gate: for every promoted day, native = JS = answers; `runtime/t/*.pl` native = JS; `web/data.js` fresh. `--all` also runs the Solver's `aoc/dayN.solver.t` natively |
 | `uv run tools/promote.py N` | Host at promotion | Writes `aoc/dayN.input.txt` and `tests/dayN.checks.txt` from `private/`, ROT47 encoded |
 | `uv run tools/bake_site.py` | me at promotion, or cloud | Bakes the promoted days into `web/data.js` |

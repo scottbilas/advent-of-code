@@ -3,8 +3,11 @@
 # dependencies = ["docopt-ng==0.9.0"]
 # ///
 """Run a day's solution against my checks and say only whether each part
-passed. The Solver's command: it never prints inputs, expected answers, sample
-answers or the solution's stderr.
+passed. The Solver's command: it never prints inputs, expected answers or sample
+answers itself. It does print the solution's stderr under each block, for
+debugging.
+
+Runs every block of the checks, or only the one named BLOCK.
 
 Per block and part: ok, FAIL (wrong answer), no answer (none or blank),
 ran <answer> (the solution's answer for the real input, which has nothing to
@@ -14,7 +17,7 @@ Each block's run time follows it, and the last line repeats all the times, so
 that line alone is enough to report.
 
 Usage:
-  blind_check.py <day> [--answers] [--timeout=SECONDS]
+  blind_check.py <day> [<block>] [--answers] [--timeout=SECONDS]
 
 Options:
   --answers          Also print what the solution answers for the real input.
@@ -53,6 +56,9 @@ def main() -> int:
         sys.exit(f"no {script.relative_to(aoclib.ROOT)}")
 
     blocks = aoclib.parse_checks(path, day)
+    if name := args["<block>"]:
+        names = ", ".join(b.name for b in blocks)
+        blocks = [b for b in blocks if b.name == name] or sys.exit(f"no block {name}; there are: {names}")
     bad = 0
     times = []
     answers = {}
@@ -62,9 +68,11 @@ def main() -> int:
             start = time.perf_counter()
             try:
                 r = aoclib.native(script, input_path, timeout)
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as e:
+                err = (e.stderr or b"").decode("utf-8", "replace")
                 cols = [f"timeout ({timeout:g}s)"]
             else:
+                err = r.err
                 if r.exit:
                     cols = ["error"]
                 else:
@@ -79,6 +87,8 @@ def main() -> int:
             times.append(f"{b.name} {elapsed}")
             bad += sum(not (c.endswith("ok") or " ran " in c) for c in cols)
             print(f"  {b.name:<16} {'  '.join(cols)}  {elapsed}")
+            for line in err.splitlines():
+                print(f"    | {line}")
     finally:
         aoclib.cleanup(blocks)
     if args["--answers"]:

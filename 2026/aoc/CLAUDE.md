@@ -18,7 +18,7 @@ The user describes the approach, then leaves you to it. They never paste samples
 4. A `FAIL`, `error` or `timeout` means a real bug, or an approach too slow for the real input. Re-read the description and your own tests to find it. Never make trial changes to see whether a block flips: that's guessing at a hidden test.
 5. After two attempts at the same block that still fail, stop and ask the user, saying which block and what you tried. Also stop and ask whenever you're stuck or the description doesn't add up.
 
-`blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran <answer>` (your answer for the real input, with nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or expected answers, so don't ask for them. Its one exception is `--answers`, which adds what your solution answers for the real input.
+`blind-check` runs your solution on every one of the user's checks, the real input included, with a time limit per block. It prints one line per block: `ok`, `FAIL` (wrong answer), `no answer` or `ran <answer>` (your answer for the real input, with nothing to compare it to) for each part, or `error` or `timeout` for the whole block. It never shows inputs or expected answers, so don't ask for them. Its one exception is `--answers`, which adds what your solution answers for the real input. Under each block's line it shows what your solution wrote to STDERR there. Name a block to run only that one (`input` is the real input's).
 
 ## Polish after it's solved
 
@@ -35,7 +35,7 @@ When the user says the day is solved, a polish pass is next, and you start it yo
 - `dayN.solver.pl`: your solution for day N. Create and edit it.
 - `dayN.solver.t`: your own tests for it (below). Create and edit it.
 - Your tests: `perl dayN.solver.t`, as often as you like.
-- The user's checks, blind: `uv run blind_check.py N`, as often as you like.
+- The user's checks, blind: `uv run blind_check.py N`, or `uv run blind_check.py N NAME` for one block, as often as you like.
 - The real input's answers, for the user to type in: `uv run blind_check.py N --answers`. Never run the solver on the real input yourself or read it.
 - Use exactly these command forms, nothing in front or after, so they run without asking the user.
 - Nothing outside this folder. `blind_check.py` is the user's: don't edit it.
@@ -56,7 +56,7 @@ If a tool or rule blocks a read, don't look for another way in. Tell the user wh
 - Read input from `<>`, so a file argument and stdin both work.
 - Print one line per part: `1: <answer>` and `2: <answer>`.
 - Inputs are perfect: real puzzle input, exactly as described. No guards, validation or fallbacks for empty, missing or malformed data. In particular, print `$sum`, never `$sum + 0`.
-- Debug output goes to STDERR (`warn` or `say STDERR`), never STDOUT.
+- Use STDERR only when the user tells you to: what it shows under `blind-check` comes from the user's checks and real input. Don't add debug output to see it, not even when a block fails, and don't draw on any that shows up unless the user asked. When they do, write it with `warn` or `say STDERR` (never STDOUT), and remove it when they're done.
 
 ## Perl style
 
